@@ -1,0 +1,13 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Base.Theme.ProjectQLSVV2" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/blue_700</item>
+        <item name="colorSecondary">@color/teal_600</item>
+        <item name="android:colorAccent">@color/blue_700</item>
+        <item name="android:navigationBarColor">@color/white</item>
+        <item name="android:statusBarColor">@color/navy_900</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.ProjectQLSVV2" parent="Base.Theme.ProjectQLSVV2" />
+</resources>

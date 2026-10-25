@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="navy_900">#0F172A</color>
+    <color name="navy_800">#172554</color>
+    <color name="blue_700">#2563EB</color>
+    <color name="blue_100">#EFF6FF</color>
+    <color name="blue_200">#BFDBFE</color>
+    <color name="teal_600">#0891B2</color>
+    <color name="teal_100">#ECFEFF</color>
+    <color name="green_600">#059669</color>
+    <color name="green_100">#ECFDF5</color>
+    <color name="green_200">#A7F3D0</color>
+    <color name="orange_600">#EA580C</color>
+    <color name="orange_100">#FFF7ED</color>
+    <color name="red_600">#DC2626</color>
+    <color name="red_100">#FEF2F2</color>
+    <color name="surface_bg">#F8FAFC</color>
+    <color name="surface_card">#FFFFFFFF</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#64748B</color>
+    <color name="stroke">#E2E8F0</color>
+    <color name="stroke_strong">#CBD5E1</color>
+</resources>

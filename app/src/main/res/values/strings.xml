@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">UniManager</string>
+    <string name="app_subtitle">Quản lý sinh viên</string>
+    <!-- UI prototype strings are currently kept in layout files for readability. -->
+</resources>

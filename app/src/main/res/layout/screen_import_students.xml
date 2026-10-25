@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/surface_bg" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="22dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <TextView android:id="@+id/btnBack" android:layout_width="42dp" android:layout_height="48dp" android:gravity="center_vertical" android:text="‹" android:textColor="@color/text_primary" android:textSize="28sp" />
+            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Tải danh sách sinh viên" android:textColor="@color/text_primary" android:textSize="17sp" android:textStyle="bold" />
+            <View android:layout_width="42dp" android:layout_height="1dp" />
+        </LinearLayout>
+        <TextView android:layout_width="match_parent" android:layout_height="46dp" android:background="@drawable/bg_step" android:gravity="center_vertical" android:paddingStart="14dp" android:text="BƯỚC 03A/04  •  FILE SHEET &amp; KIỂM TRA" android:textColor="@color/blue_700" android:textSize="12sp" android:textStyle="bold" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="190dp" android:layout_marginTop="20dp" android:background="@drawable/bg_card" android:gravity="center" android:orientation="vertical" android:padding="20dp">
+            <TextView android:layout_width="58dp" android:layout_height="58dp" android:background="@drawable/bg_circle_blue" android:gravity="center" android:text="⇧" android:textColor="@color/blue_700" android:textSize="27sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Chọn file Excel hoặc Google Sheet" android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Hỗ trợ .xlsx, .csv • Tối đa 5 MB" android:textColor="@color/text_secondary" android:textSize="12sp" />
+            <Button android:id="@+id/btnChooseFile" android:layout_width="160dp" android:layout_height="46dp" android:layout_marginTop="14dp" android:background="@drawable/bg_secondary_button" android:text="Chọn tệp" android:textAllCaps="false" android:textColor="@color/blue_700" />
+        </LinearLayout>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="Tệp mẫu" android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:gravity="center_vertical" android:padding="14dp" android:text="▤  mau_danh_sach_sinh_vien.xlsx          Tải xuống" android:textColor="@color/blue_700" android:textSize="12sp" />
+        <TextView android:id="@+id/tvImportResult" android:layout_width="match_parent" android:layout_height="106dp" android:layout_marginTop="18dp" android:background="@drawable/bg_success" android:gravity="center_vertical" android:padding="15dp" android:text="✓  KIỂM TRA HOÀN TẤT\n\n52 dòng hợp lệ   •   0 trùng lặp   •   0 lỗi" android:textColor="@color/green_600" android:textSize="13sp" android:textStyle="bold" />
+        <Button android:id="@+id/btnContinueAssign" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="24dp" android:background="@drawable/bg_primary_button" android:text="Xác nhận dữ liệu &amp; phân công  →" android:textAllCaps="false" android:textColor="@color/white" android:textStyle="bold" />
+    </LinearLayout>
+</ScrollView>
