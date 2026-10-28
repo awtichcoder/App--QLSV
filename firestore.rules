@@ -1,0 +1,68 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function currentProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isAdmin() {
+      return signedIn() && currentProfile().role == 'ADMIN'
+        && currentProfile().status == 'APPROVED';
+    }
+
+    function isApprovedTeacher() {
+      return signedIn() && currentProfile().role == 'TEACHER'
+        && currentProfile().status == 'APPROVED';
+    }
+
+    function ownsAssignment(assignmentId) {
+      return isApprovedTeacher()
+        && get(/databases/$(database)/documents/teachingAssignments/$(assignmentId)).data.teacherUid
+          == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid && (
+        (request.resource.data.role == 'TEACHER'
+          && request.resource.data.status == 'PENDING')
+        || (request.auth.token.email == 'admin@qlsv.edu.vn'
+          && request.resource.data.role == 'ADMIN'
+          && request.resource.data.status == 'APPROVED')
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    match /classes/{classId} {
+      allow read: if isAdmin() || isApprovedTeacher();
+      allow write: if isAdmin();
+    }
+
+    match /students/{studentId} {
+      allow read: if isAdmin() || isApprovedTeacher();
+      allow write: if isAdmin();
+    }
+
+    match /subjects/{subjectId} {
+      allow read: if isAdmin() || isApprovedTeacher();
+      allow write: if isAdmin();
+    }
+
+    match /teachingAssignments/{assignmentId} {
+      allow read: if isAdmin() || (isApprovedTeacher() && resource.data.teacherUid == request.auth.uid);
+      allow write: if isAdmin();
+    }
+
+    match /grades/{gradeId} {
+      allow read: if isAdmin() || ownsAssignment(resource.data.assignmentId);
+      allow create: if isAdmin() || ownsAssignment(request.resource.data.assignmentId);
+      allow update: if isAdmin() || ownsAssignment(resource.data.assignmentId);
+      allow delete: if isAdmin();
+    }
+  }
+}

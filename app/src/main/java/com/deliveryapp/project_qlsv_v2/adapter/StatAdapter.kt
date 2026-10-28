@@ -8,8 +8,16 @@ import androidx.recyclerview.widget.RecyclerView
 import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.model.StatItem
 
-class StatAdapter(private val items: List<StatItem>) :
+class StatAdapter(initialItems: List<StatItem>) :
     RecyclerView.Adapter<StatAdapter.StatViewHolder>() {
+
+    private val items = initialItems.toMutableList()
+
+    fun submitList(newItems: List<StatItem>) {
+        items.clear()
+        items.addAll(newItems)
+        notifyDataSetChanged()
+    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): StatViewHolder {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_stat, parent, false)

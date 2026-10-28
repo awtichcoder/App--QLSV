@@ -9,12 +9,14 @@ data class InfoItem(
     val avatar: String,
     val title: String,
     val subtitle: String,
-    val badge: String
+    val badge: String,
+    val id: String = ""
 )
 
 data class GradeItem(
     val avatar: String,
     val name: String,
     val codeAndAverage: String,
-    val score: String
+    val score: String,
+    val studentId: String = ""
 )

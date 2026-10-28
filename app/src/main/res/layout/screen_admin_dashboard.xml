@@ -53,5 +53,8 @@
             <TextView android:id="@+id/btnStatistics" android:layout_width="0dp" android:layout_height="match_parent"
                 android:layout_weight="1" android:gravity="center" android:text="▥\nThống kê" android:textColor="@color/text_secondary" android:textSize="11sp" />
         </LinearLayout>
+        <TextView android:id="@+id/btnLogout" android:layout_width="match_parent"
+            android:layout_height="44dp" android:layout_marginTop="8dp" android:gravity="center"
+            android:text="Đăng xuất" android:textColor="@color/red_600" android:textSize="13sp" android:textStyle="bold" />
     </LinearLayout>
 </ScrollView>

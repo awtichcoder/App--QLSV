@@ -1,8 +1,8 @@
 # App Quản Lý Sinh Viên
 
-Ứng dụng Android mẫu phục vụ học tập môn Lập trình Mobile. Project sử dụng
-Kotlin, Fragment, XML Layout và RecyclerView để mô phỏng quy trình quản lý
-sinh viên của nhà trường.
+Ứng dụng Android phục vụ học tập môn Lập trình Mobile. Project sử dụng
+Kotlin, Fragment, XML Layout, RecyclerView, Firebase Authentication và Cloud
+Firestore để thực hiện quy trình quản lý sinh viên.
 
 ## Chức năng hiện có
 
@@ -11,7 +11,7 @@ sinh viên của nhà trường.
 - Xem tổng quan số lượng sinh viên, giảng viên, lớp và môn học.
 - Quản lý tài khoản và vai trò.
 - Tạo lớp học mới.
-- Thêm sinh viên bằng file Sheet hoặc nhập từng sinh viên.
+- Thêm sinh viên bằng file CSV UTF-8 hoặc nhập từng sinh viên.
 - Kiểm tra dữ liệu sinh viên trước khi phân công.
 - Phân công giảng viên theo lớp và môn học.
 - Xem hồ sơ, kết quả học tập và thống kê.
@@ -30,7 +30,7 @@ Tạo lớp
    ↓
 Chọn cách thêm sinh viên
    ↓
-Tải file Sheet hoặc nhập từng sinh viên
+Tải file CSV UTF-8 hoặc nhập từng sinh viên
    ↓
 Kiểm tra dữ liệu hợp lệ
    ↓
@@ -44,6 +44,8 @@ Phân công giảng viên
 - AndroidX Fragment
 - RecyclerView
 - Material Components
+- Firebase Authentication
+- Cloud Firestore
 - Gradle Kotlin DSL
 
 ## Yêu cầu môi trường
@@ -87,21 +89,40 @@ APK sau khi build nằm tại:
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Cách vào hai phần giao diện
+## Cấu hình Firebase và tài khoản Admin
 
-- Tại màn hình đăng nhập, nhấn **Đăng nhập** để mở phần giảng viên.
-- Nhấn **Xem phần quản trị viên** để mở dashboard Admin.
+Project dùng Firebase project `qlsv-60350`. File cấu hình nằm tại
+`app/google-services.json`. Trong Firebase Console cần bật Email/Password tại
+**Authentication → Sign-in method** và tạo Cloud Firestore.
 
-Đây là prototype giao diện nên chưa kiểm tra tài khoản và mật khẩu thật.
+Admin và giảng viên dùng chung một màn hình đăng nhập. Để tạo Admin lần đầu:
+
+1. Mở **Firebase Console → Authentication → Users → Add user**.
+2. Nhập email chính xác `admin@qlsv.edu.vn`.
+3. Tự đặt mật khẩu an toàn; mật khẩu không được lưu trong source code.
+4. Đăng nhập ứng dụng bằng tài khoản đó.
+
+Lần đăng nhập đầu tiên tự tạo hồ sơ Firestore với vai trò `ADMIN` và trạng
+thái `APPROVED`. Giảng viên đăng ký trong ứng dụng, sau đó chờ Admin duyệt.
+
+Firestore Rules nằm tại `firestore.rules`. Trước khi nghiệm thu, triển khai
+rules và không để database ở test mode:
+
+```powershell
+firebase login
+firebase use qlsv-60350
+firebase deploy --only firestore:rules
+```
 
 ## Cấu trúc source chính
 
 ```text
 app/src/main/
 ├── java/com/deliveryapp/project_qlsv_v2/
+│   ├── data/           # Firebase Repository, session và model nghiệp vụ
 │   ├── adapter/        # Adapter của RecyclerView
 │   ├── model/          # Các data class dùng cho giao diện
-│   ├── ui/             # Các Fragment
+│   ├── ui/             # Fragment và xử lý màn hình
 │   └── MainActivity.kt
 └── res/
     ├── drawable/       # Nền, viền, màu trạng thái
@@ -112,17 +133,14 @@ app/src/main/
 ## Luồng dữ liệu hiện tại
 
 ```text
-Dữ liệu mẫu trong Fragment
-        ↓
-Model: InfoItem, StatItem, GradeItem
-        ↓
-Adapter
-        ↓
-RecyclerView và XML Layout
+Fragment → FirebaseRepository → Authentication / Cloud Firestore
+    ↓                                ↓
+Adapter + RecyclerView       users, classes, students,
+                             subjects, teachingAssignments, grades
 ```
 
-Ví dụ `AccountsFragment` tạo danh sách `InfoItem`, đưa danh sách vào
-`InfoAdapter`, sau đó Adapter gắn dữ liệu vào các View trong `item_info.xml`:
+Ví dụ `AccountsFragment` lắng nghe collection `users` có trạng thái `PENDING`,
+chuyển dữ liệu sang `InfoAdapter`, sau đó Adapter gắn vào `item_info.xml`:
 
 ```text
 item.avatar   → tvAvatar
@@ -150,12 +168,17 @@ item.badge    → tvBadge
 
 ## Trạng thái project
 
-- Giao diện và chuyển màn hình cơ bản đã hoàn thành.
-- Project đã build Debug thành công.
-- Dữ liệu hiện là dữ liệu mẫu được khai báo trong Fragment.
-- Chưa kết nối Firebase, API hoặc database thật.
-
-Hướng phát triển tiếp theo là tạo các model nghiệp vụ như `Student`,
-`Teacher`, `SchoolClass`, `Subject`, `TeachingAssignment` và `Grade`, sau đó
-kết nối Firebase Repository để thay thế dữ liệu hard-code.
+- Firebase Authentication và Cloud Firestore đã kết nối.
+- Đăng nhập chung, đăng ký/duyệt giảng viên, tạo lớp, nhập sinh viên, chọn
+  giảng viên/môn để phân công, hồ sơ sinh viên, kết quả, thống kê và lưu điểm
+  quá trình đã nối Firestore.
+- Sổ điểm tải lại điểm đã lưu và giữ dữ liệu khi tìm kiếm sinh viên.
+- `assembleDebug`, `testDebugUnitTest` và `lintDebug` đã chạy thành công;
+  Android Lint có 0 lỗi.
+- APK đã được cài và mở trên emulator Android 16; màn đăng nhập, màn đăng ký và
+  điều hướng quay lại đã smoke-test không crash.
+- Nhập CSV UTF-8 đã kết nối Firestore, có kiểm tra mã trùng trong file và trên
+  hệ thống. File `.xlsx` cần lưu thành CSV UTF-8 trước khi chọn.
+- Các tab giữa kỳ và cuối kỳ hiện mới là giao diện; Backend đang lưu điểm quá
+  trình.
 

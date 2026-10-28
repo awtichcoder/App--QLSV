@@ -31,17 +31,17 @@
             android:paddingStart="14dp" android:paddingEnd="14dp" android:textSize="14sp" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="17dp"
             android:text="Khóa học" android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
-        <EditText android:layout_width="match_parent" android:layout_height="46dp" android:layout_marginTop="7dp"
+        <EditText android:id="@+id/edtCohort" android:layout_width="match_parent" android:layout_height="46dp" android:layout_marginTop="7dp"
             android:background="@drawable/bg_input" android:text="2022–2026" android:paddingStart="14dp"
             android:paddingEnd="14dp" android:textSize="14sp" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="17dp"
             android:text="Học kỳ" android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
-        <EditText android:layout_width="match_parent" android:layout_height="46dp" android:layout_marginTop="7dp"
+        <EditText android:id="@+id/edtSemester" android:layout_width="match_parent" android:layout_height="46dp" android:layout_marginTop="7dp"
             android:background="@drawable/bg_input" android:text="Học kỳ 1 • 2026–2027" android:paddingStart="14dp"
             android:paddingEnd="14dp" android:textSize="14sp" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="17dp"
             android:text="Khoa/Bộ môn" android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
-        <EditText android:layout_width="match_parent" android:layout_height="46dp" android:layout_marginTop="7dp"
+        <EditText android:id="@+id/edtDepartment" android:layout_width="match_parent" android:layout_height="46dp" android:layout_marginTop="7dp"
             android:background="@drawable/bg_input" android:text="Công nghệ thông tin" android:paddingStart="14dp"
             android:paddingEnd="14dp" android:textSize="14sp" />
         <TextView android:layout_width="match_parent" android:layout_height="66dp" android:layout_marginTop="20dp"

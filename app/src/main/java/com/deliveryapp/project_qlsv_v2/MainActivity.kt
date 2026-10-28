@@ -35,4 +35,9 @@ class MainActivity : AppCompatActivity() {
             if (addToBackStack) addToBackStack(fragment::class.java.simpleName)
         }.commit()
     }
+
+    fun showRootFragment(fragment: Fragment) {
+        supportFragmentManager.popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        showFragment(fragment, addToBackStack = false)
+    }
 }
