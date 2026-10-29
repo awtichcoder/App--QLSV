@@ -17,6 +17,8 @@ data class GradeItem(
     val avatar: String,
     val name: String,
     val codeAndAverage: String,
-    val score: String,
+    val processScore: String,
+    val midtermScore: String,
+    val finalScore: String,
     val studentId: String = ""
 )

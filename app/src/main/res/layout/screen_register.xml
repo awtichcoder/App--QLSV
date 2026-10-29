@@ -11,6 +11,5 @@
         <EditText android:id="@+id/edtRegisterPassword" android:layout_width="match_parent" android:layout_height="50dp" android:layout_marginTop="12dp" android:background="@drawable/bg_input" android:hint="Mật khẩu (ít nhất 6 ký tự)" android:inputType="textPassword" android:paddingStart="14dp" android:paddingEnd="14dp" />
         <CheckBox android:id="@+id/cbTerms" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14dp" android:text="Tôi đồng ý với điều khoản sử dụng" android:textColor="@color/text_secondary" android:textSize="12sp" />
         <Button android:id="@+id/btnSubmitRegister" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="14dp" android:background="@drawable/bg_primary_button" android:text="Gửi yêu cầu đăng ký" android:textAllCaps="false" android:textColor="@color/white" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="76dp" android:layout_marginTop="18dp" android:background="@drawable/bg_step" android:gravity="center_vertical" android:padding="14dp" android:text="ℹ  Yêu cầu thường được duyệt trong vòng 24 giờ. Bạn sẽ nhận thông báo qua email." android:textColor="@color/blue_700" android:textSize="12sp" />
     </LinearLayout>
 </ScrollView>

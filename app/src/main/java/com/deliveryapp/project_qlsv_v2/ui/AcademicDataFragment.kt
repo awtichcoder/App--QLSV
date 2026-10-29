@@ -4,52 +4,151 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.deliveryapp.project_qlsv_v2.MainActivity
 import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.adapter.InfoAdapter
-import com.deliveryapp.project_qlsv_v2.model.InfoItem
 import com.deliveryapp.project_qlsv_v2.data.AppSession
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
+import com.deliveryapp.project_qlsv_v2.model.InfoItem
 import com.google.firebase.firestore.ListenerRegistration
 
 class AcademicDataFragment : Fragment() {
-    private var registration: ListenerRegistration? = null
+    private enum class Mode { CLASSES, SUBJECTS }
+
+    private var classRegistration: ListenerRegistration? = null
+    private var subjectRegistration: ListenerRegistration? = null
+    private var currentMode = Mode.CLASSES
+    private var classItems = emptyList<InfoItem>()
+    private var subjectItems = emptyList<InfoItem>()
+    private var searchKeyword = ""
+    private lateinit var dataAdapter: InfoAdapter
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         inflater.inflate(R.layout.screen_academic_data, container, false)
 
     override fun onViewCreated(view: View, state: Bundle?) {
-        view.findViewById<View>(R.id.btnBack).setOnClickListener { parentFragmentManager.popBackStack() }
-        val classAdapter = InfoAdapter(emptyList()) { item ->
-            AppSession.selectedClassId = item.id
-            (requireActivity() as MainActivity).showFragment(AddStudentsFragment())
+        val activity = requireActivity() as MainActivity
+        view.findViewById<View>(R.id.btnBack).setOnClickListener {
+            parentFragmentManager.popBackStack()
+        }
+
+        dataAdapter = InfoAdapter(emptyList()) { item ->
+            when (currentMode) {
+                Mode.CLASSES -> {
+                    AppSession.selectedClassId = item.id
+                    activity.showFragment(AddStudentsFragment())
+                }
+                Mode.SUBJECTS -> {
+                    if (AppSession.selectedClassId.isNullOrBlank()) {
+                        toast("Hãy chọn một lớp trước, sau đó mở tab Môn học để phân công")
+                    } else {
+                        AppSession.selectedSubjectId = item.id
+                        AppSession.selectedSubjectName = item.title
+                        activity.showFragment(AssignTeacherFragment())
+                    }
+                }
+            }
         }
         view.findViewById<RecyclerView>(R.id.rvAcademicData).apply {
             layoutManager = LinearLayoutManager(requireContext())
-            adapter = classAdapter
+            adapter = dataAdapter
         }
-        registration = FirebaseRepository.observeClasses(
+
+        view.findViewById<View>(R.id.btnAddAcademic).setOnClickListener {
+            when (currentMode) {
+                Mode.CLASSES -> activity.showFragment(CreateClassFragment())
+                Mode.SUBJECTS -> {
+                    if (AppSession.selectedClassId.isNullOrBlank()) {
+                        toast("Hãy chọn một lớp trước khi thêm môn và phân công")
+                    } else {
+                        AppSession.selectedSubjectId = null
+                        AppSession.selectedSubjectName = null
+                        activity.showFragment(AssignTeacherFragment())
+                    }
+                }
+            }
+        }
+        view.findViewById<View>(R.id.btnClassesTab).setOnClickListener {
+            currentMode = Mode.CLASSES
+            render(view)
+        }
+        view.findViewById<View>(R.id.btnSubjectsTab).setOnClickListener {
+            currentMode = Mode.SUBJECTS
+            render(view)
+        }
+        view.findViewById<EditText>(R.id.edtAcademicSearch).doAfterTextChanged { editable ->
+            searchKeyword = editable.toString().trim()
+            render(view)
+        }
+
+        classRegistration = FirebaseRepository.observeClasses(
             onChange = { classes ->
-                classAdapter.submitList(classes.map { schoolClass ->
+                classItems = classes.sortedBy { it.classCode }.map { schoolClass ->
                     InfoItem(
                         schoolClass.classCode.takeLast(3),
                         schoolClass.classCode,
                         "${schoolClass.className} • ${schoolClass.cohort}",
-                        "Đang học",
+                        schoolClass.status,
                         schoolClass.classId
                     )
-                })
+                }
+                render(view)
             },
-            onError = { Toast.makeText(requireContext(), it.message, Toast.LENGTH_LONG).show() }
+            onError = { toast(it.message ?: "Không tải được danh sách lớp") }
         )
+        subjectRegistration = FirebaseRepository.observeSubjects(
+            onChange = { subjects ->
+                subjectItems = subjects.map { subject ->
+                    InfoItem(
+                        subject.subjectCode.take(2),
+                        subject.subjectName,
+                        subject.subjectCode,
+                        "${subject.credits} tín chỉ",
+                        subject.subjectId
+                    )
+                }
+                render(view)
+            },
+            onError = { toast(it.message ?: "Không tải được danh sách môn học") }
+        )
+        render(view)
+    }
+
+    private fun render(view: View) {
+        val classesTab = view.findViewById<TextView>(R.id.btnClassesTab)
+        val subjectsTab = view.findViewById<TextView>(R.id.btnSubjectsTab)
+        val activeTab = if (currentMode == Mode.CLASSES) classesTab else subjectsTab
+        val inactiveTab = if (currentMode == Mode.CLASSES) subjectsTab else classesTab
+        activeTab.setBackgroundResource(R.drawable.bg_step)
+        activeTab.setTextColor(ContextCompat.getColor(requireContext(), R.color.blue_700))
+        activeTab.setTypeface(activeTab.typeface, android.graphics.Typeface.BOLD)
+        inactiveTab.setBackgroundResource(R.drawable.bg_card)
+        inactiveTab.setTextColor(ContextCompat.getColor(requireContext(), R.color.text_secondary))
+        inactiveTab.setTypeface(inactiveTab.typeface, android.graphics.Typeface.NORMAL)
+
+        val source = if (currentMode == Mode.CLASSES) classItems else subjectItems
+        val filtered = if (searchKeyword.isBlank()) source else source.filter {
+            it.title.contains(searchKeyword, true) || it.subtitle.contains(searchKeyword, true)
+        }
+        dataAdapter.submitList(filtered)
     }
 
     override fun onDestroyView() {
-        registration?.remove()
-        registration = null
+        classRegistration?.remove()
+        classRegistration = null
+        subjectRegistration?.remove()
+        subjectRegistration = null
         super.onDestroyView()
     }
+
+    private fun toast(message: String) =
+        Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
 }

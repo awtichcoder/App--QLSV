@@ -31,6 +31,8 @@ class AssignTeacherFragment : Fragment() {
         val teacherSpinner = view.findViewById<Spinner>(R.id.spinnerTeachers)
         val subjectCodeField = view.findViewById<EditText>(R.id.edtSubjectCode)
         val subjectNameField = view.findViewById<EditText>(R.id.edtSubjectName)
+        subjectCodeField.setText(AppSession.selectedSubjectId.orEmpty())
+        subjectNameField.setText(AppSession.selectedSubjectName.orEmpty())
         val classId = AppSession.selectedClassId
         view.findViewById<TextView>(R.id.tvAssignmentClass).text =
             classId?.let { "Lớp phụ trách: $it" } ?: "Lớp chưa được chọn"
@@ -46,11 +48,6 @@ class AssignTeacherFragment : Fragment() {
                     approvedTeachers.map { "${it.fullName} • ${it.teacherCode}" }
                 )
                 completeButton.isEnabled = !classId.isNullOrBlank() && approvedTeachers.isNotEmpty()
-                view.findViewById<TextView>(R.id.tvAssignmentCondition).text = when {
-                    classId.isNullOrBlank() -> "Hãy tạo hoặc chọn lớp trước khi phân công"
-                    approvedTeachers.isEmpty() -> "Chưa có giảng viên được Admin duyệt"
-                    else -> "✓  ĐỦ ĐIỀU KIỆN PHÂN CÔNG\n     Lớp $classId • ${approvedTeachers.size} giảng viên khả dụng"
-                }
             },
             onError = { toast(it.message ?: "Không tải được giảng viên") }
         )
@@ -70,6 +67,8 @@ class AssignTeacherFragment : Fragment() {
                 if (!isAdded) return@createAssignment
                 completeButton.isEnabled = true
                 result.onSuccess { assignment ->
+                    AppSession.selectedSubjectId = null
+                    AppSession.selectedSubjectName = null
                     Toast.makeText(
                         requireContext(),
                         "Đã phân công ${assignment.teacherName} cho ${assignment.classCode}",

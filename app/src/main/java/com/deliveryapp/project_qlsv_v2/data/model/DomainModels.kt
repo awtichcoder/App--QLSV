@@ -81,6 +81,12 @@ data class GradeRecord(
     var updatedByUid: String = ""
 )
 
+data class GradeScores(
+    val processScore: Double,
+    val midtermScore: Double,
+    val finalScore: Double
+)
+
 data class StudentResult(
     val subjectCode: String = "",
     val subjectName: String = "",

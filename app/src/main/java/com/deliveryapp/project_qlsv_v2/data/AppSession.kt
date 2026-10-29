@@ -7,4 +7,6 @@ object AppSession {
     var selectedClassId: String? = null
     var selectedAssignmentId: String? = null
     var selectedStudentId: String? = null
+    var selectedSubjectId: String? = null
+    var selectedSubjectName: String? = null
 }

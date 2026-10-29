@@ -162,6 +162,7 @@ item.badge    → tvBadge
 - `screen_assign_teacher.xml`
 - `screen_academic_data.xml`
 - `screen_student_profile.xml`
+- `screen_student_directory.xml`
 - `screen_student_results.xml`
 - `screen_statistics.xml`
 - `screen_gradebook.xml`
@@ -179,6 +180,11 @@ item.badge    → tvBadge
   điều hướng quay lại đã smoke-test không crash.
 - Nhập CSV UTF-8 đã kết nối Firestore, có kiểm tra mã trùng trong file và trên
   hệ thống. File `.xlsx` cần lưu thành CSV UTF-8 trước khi chọn.
-- Các tab giữa kỳ và cuối kỳ hiện mới là giao diện; Backend đang lưu điểm quá
-  trình.
+- Sổ điểm giảng viên nhập đủ ba thành phần: quá trình 20%, giữa kỳ 30% và cuối
+  kỳ 50%; Backend lưu từng thành phần và tự tính điểm trung bình có trọng số.
+
+## Tài liệu thiết kế
+
+- [Class diagram](docs/CLASS_DIAGRAM.md)
+- [Thiết kế database và ERD Firestore](docs/DATABASE_DESIGN.md)
 

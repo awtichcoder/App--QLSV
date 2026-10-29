@@ -6,6 +6,12 @@ import com.deliveryapp.project_qlsv_v2.data.model.TeacherPerformance
 import kotlin.math.roundToInt
 
 object AcademicCalculator {
+    fun weightedAverage(
+        processScore: Double,
+        midtermScore: Double,
+        finalScore: Double
+    ): Double = processScore * 0.2 + midtermScore * 0.3 + finalScore * 0.5
+
     fun summarize(
         grades: List<GradeRecord>,
         teacherByAssignment: Map<String, String>

@@ -23,7 +23,7 @@ class StatisticsFragment : Fragment() {
     }
 
     private fun loadStatistics(view: View) {
-        view.findViewById<TextView>(R.id.tvStatisticsStatus).text = "Đang tải từ Firestore..."
+        view.findViewById<TextView>(R.id.tvStatisticsStatus).text = "Đang tải dữ liệu..."
         FirebaseRepository.loadStatistics { result ->
             if (!isAdded) return@loadStatistics
             result.onSuccess { summary -> render(view, summary) }
@@ -38,7 +38,7 @@ class StatisticsFragment : Fragment() {
         view.findViewById<TextView>(R.id.tvSchoolAverage).text =
             if (summary.gradeCount == 0) "--" else "%.2f".format(summary.overallAverage)
         view.findViewById<TextView>(R.id.tvStatisticsStatus).text =
-            if (summary.gradeCount == 0) "Chưa có bảng điểm" else "${summary.gradeCount} kết quả trên Firestore"
+            if (summary.gradeCount == 0) "Chưa có bảng điểm" else "Đã tổng hợp ${summary.gradeCount} kết quả"
         view.findViewById<TextView>(R.id.tvWeakPercent).text = "Yếu\n${summary.weakPercent}%"
         view.findViewById<TextView>(R.id.tvAveragePercent).text = "TB\n${summary.averagePercent}%"
         view.findViewById<TextView>(R.id.tvGoodPercent).text = "Khá\n${summary.goodPercent}%"

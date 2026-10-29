@@ -8,6 +8,17 @@ import org.junit.Assert.assertTrue
 
 class ExampleUnitTest {
     @Test
+    fun weightedAverage_usesProcess20Midterm30AndFinal50() {
+        val average = AcademicCalculator.weightedAverage(
+            processScore = 8.0,
+            midtermScore = 7.0,
+            finalScore = 9.0
+        )
+
+        assertEquals(8.2, average, 0.001)
+    }
+
+    @Test
     fun academicSummary_calculatesDistributionAverageAndTeacherRanking() {
         val grades = listOf(
             GradeRecord(assignmentId = "A", averageScore = 4.0),

@@ -21,8 +21,21 @@ class ManualStudentFragment : Fragment() {
     override fun onViewCreated(view: View, state: Bundle?) {
         view.findViewById<View>(R.id.btnBack).setOnClickListener { parentFragmentManager.popBackStack() }
         view.findViewById<View>(R.id.btnSaveAnother).setOnClickListener { saveStudent(view, false) }
-        view.findViewById<View>(R.id.btnContinueAssign).setOnClickListener {
+        val continueButton = view.findViewById<Button>(R.id.btnContinueAssign)
+        continueButton.setOnClickListener {
             saveStudent(view, true)
+        }
+        AppSession.selectedClassId?.let { classId ->
+            FirebaseRepository.hasAssignmentForClass(classId) { result ->
+                if (!isAdded) return@hasAssignmentForClass
+                result.onSuccess { hasAssignment ->
+                    continueButton.text = if (hasAssignment) {
+                        "Lưu & quay lại danh sách sinh viên"
+                    } else {
+                        "Hoàn tất & phân công giảng viên  →"
+                    }
+                }
+            }
         }
     }
 
@@ -57,9 +70,9 @@ class ManualStudentFragment : Fragment() {
             if (!isAdded) return@addStudent
             button.isEnabled = true
             result.onSuccess {
-                toast("Đã lưu sinh viên $name vào Firestore")
+                toast("Đã thêm sinh viên $name")
                 if (continueAfter) {
-                    (requireActivity() as MainActivity).showFragment(AssignTeacherFragment())
+                    navigateAfterSave(classId)
                 } else {
                     codeField.text.clear()
                     nameField.text.clear()
@@ -68,6 +81,19 @@ class ManualStudentFragment : Fragment() {
                     codeField.requestFocus()
                 }
             }.onFailure { toast(it.message ?: "Không thể lưu sinh viên") }
+        }
+    }
+
+    private fun navigateAfterSave(classId: String) {
+        FirebaseRepository.hasAssignmentForClass(classId) { result ->
+            if (!isAdded) return@hasAssignmentForClass
+            result.onSuccess { hasAssignment ->
+                val destination = if (hasAssignment) AddStudentsFragment() else AssignTeacherFragment()
+                (requireActivity() as MainActivity).showFragment(destination)
+            }.onFailure {
+                toast(it.message ?: "Không kiểm tra được phân công của lớp")
+                (requireActivity() as MainActivity).showFragment(AddStudentsFragment())
+            }
         }
     }
 

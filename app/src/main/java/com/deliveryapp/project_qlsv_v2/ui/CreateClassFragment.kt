@@ -42,7 +42,7 @@ class CreateClassFragment : Fragment() {
                     if (!isAdded) return@createClass
                     saveButton.isEnabled = true
                     result.onSuccess {
-                        Toast.makeText(requireContext(), "Đã lưu lớp $code vào Firestore", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(requireContext(), "Đã tạo lớp $code", Toast.LENGTH_SHORT).show()
                         (requireActivity() as MainActivity).showFragment(AddStudentsFragment())
                     }.onFailure {
                         Toast.makeText(requireContext(), it.message ?: "Không thể tạo lớp", Toast.LENGTH_LONG).show()

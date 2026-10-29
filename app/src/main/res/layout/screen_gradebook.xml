@@ -14,13 +14,16 @@
         </LinearLayout>
         <TextView android:id="@+id/tvGradeSemester" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:gravity="end" android:textColor="@color/white" android:textSize="11sp" />
     </LinearLayout>
-    <LinearLayout android:layout_width="match_parent" android:layout_height="42dp" android:layout_marginTop="12dp" android:orientation="horizontal">
-        <TextView android:layout_width="0dp" android:layout_height="36dp" android:layout_weight="1" android:background="@drawable/bg_step" android:gravity="center" android:text="Quá trình 30%" android:textColor="@color/blue_700" android:textSize="11sp" android:textStyle="bold" />
-        <TextView android:layout_width="0dp" android:layout_height="36dp" android:layout_marginStart="6dp" android:layout_weight="1" android:background="@drawable/bg_card" android:gravity="center" android:text="Giữa kỳ 30%" android:textColor="@color/text_secondary" android:textSize="11sp" />
-        <TextView android:layout_width="0dp" android:layout_height="36dp" android:layout_marginStart="6dp" android:layout_weight="1" android:background="@drawable/bg_card" android:gravity="center" android:text="Cuối kỳ 40%" android:textColor="@color/text_secondary" android:textSize="11sp" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Lớp và môn được phân công" android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
+    <Spinner android:id="@+id/spinnerAssignments" android:layout_width="match_parent" android:layout_height="48dp" android:layout_marginTop="6dp" android:background="@drawable/bg_input" android:paddingStart="12dp" android:paddingEnd="12dp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="10dp" android:background="@drawable/bg_step" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="10dp" android:paddingEnd="10dp">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Sinh viên" android:textColor="@color/blue_700" android:textSize="11sp" android:textStyle="bold" />
+        <TextView android:layout_width="48dp" android:layout_height="wrap_content" android:gravity="center" android:text="QT\n20%" android:textColor="@color/blue_700" android:textSize="10sp" android:textStyle="bold" />
+        <TextView android:layout_width="48dp" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:gravity="center" android:text="GK\n30%" android:textColor="@color/blue_700" android:textSize="10sp" android:textStyle="bold" />
+        <TextView android:layout_width="48dp" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:gravity="center" android:text="CK\n50%" android:textColor="@color/blue_700" android:textSize="10sp" android:textStyle="bold" />
     </LinearLayout>
     <EditText android:id="@+id/edtSearch" android:layout_width="match_parent" android:layout_height="44dp" android:layout_marginTop="8dp" android:background="@drawable/bg_input" android:hint="⌕  Tìm tên hoặc mã sinh viên" android:paddingStart="14dp" android:paddingEnd="14dp" android:textSize="12sp" />
     <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvGrades" android:layout_width="match_parent" android:layout_height="0dp" android:layout_marginTop="6dp" android:layout_weight="1" tools:itemCount="5" tools:listitem="@layout/item_grade_entry" />
-    <TextView android:id="@+id/tvGradeStatus" android:layout_width="match_parent" android:layout_height="52dp" android:background="@drawable/bg_warning" android:gravity="center_vertical" android:padding="12dp" android:text="Điểm hợp lệ từ 0 đến 10" android:textColor="@color/orange_600" android:textSize="11sp" android:textStyle="bold" />
-    <Button android:id="@+id/btnSaveGrades" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="9dp" android:background="@drawable/bg_primary_button" android:text="Lưu bảng điểm" android:textAllCaps="false" android:textColor="@color/white" android:textStyle="bold" />
+
+    <Button style="@style/Widget.ProjectQLSVV2.Button.Primary" android:id="@+id/btnSaveGrades" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="9dp" android:text="Lưu bảng điểm" />
 </LinearLayout>

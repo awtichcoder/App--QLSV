@@ -4,6 +4,9 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
+import android.widget.ProgressBar
+import android.widget.TextView
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -12,8 +15,11 @@ import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.adapter.StatAdapter
 import com.deliveryapp.project_qlsv_v2.model.StatItem
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
+import com.google.firebase.firestore.ListenerRegistration
 
 class AdminDashboardFragment : Fragment() {
+    private var pendingUsersRegistration: ListenerRegistration? = null
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         inflater.inflate(R.layout.screen_admin_dashboard, container, false)
 
@@ -39,13 +45,35 @@ class AdminDashboardFragment : Fragment() {
                 ))
             }
         }
+        FirebaseRepository.loadGradeCoverage { result ->
+            if (!isAdded) return@loadGradeCoverage
+            result.onSuccess { (gradedCount, totalCount) ->
+                val percent = if (totalCount == 0) 0 else gradedCount * 100 / totalCount
+                view.findViewById<TextView>(R.id.tvDataProgress).text = "$percent%"
+                view.findViewById<ProgressBar>(R.id.progressData).progress = percent
+                view.findViewById<TextView>(R.id.tvDataProgressDetail).text =
+                    if (totalCount == 0) "Chưa có sinh viên trong hệ thống"
+                    else "$gradedCount/$totalCount sinh viên đã có điểm cập nhật"
+            }
+        }
+        val accountButton = view.findViewById<Button>(R.id.btnAccounts)
+        pendingUsersRegistration = FirebaseRepository.observePendingUsers(
+            onChange = { users ->
+                accountButton.text = if (users.isEmpty()) {
+                    "Không có tài khoản chờ duyệt"
+                } else {
+                    "Duyệt ${users.size} tài khoản"
+                }
+            },
+            onError = { accountButton.text = "Quản lý tài khoản" }
+        )
 
         val activity = requireActivity() as MainActivity
         view.findViewById<View>(R.id.btnCreateClass).setOnClickListener {
             activity.showFragment(CreateClassFragment())
         }
         view.findViewById<View>(R.id.btnStudents).setOnClickListener {
-            activity.showFragment(AcademicDataFragment())
+            activity.showFragment(StudentDirectoryFragment())
         }
         view.findViewById<View>(R.id.btnAccounts).setOnClickListener {
             activity.showFragment(AccountsFragment())
@@ -60,5 +88,11 @@ class AdminDashboardFragment : Fragment() {
             FirebaseRepository.signOut()
             activity.showRootFragment(LoginFragment())
         }
+    }
+
+    override fun onDestroyView() {
+        pendingUsersRegistration?.remove()
+        pendingUsersRegistration = null
+        super.onDestroyView()
     }
 }

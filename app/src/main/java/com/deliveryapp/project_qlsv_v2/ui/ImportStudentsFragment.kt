@@ -33,6 +33,18 @@ class ImportStudentsFragment : Fragment() {
     override fun onViewCreated(view: View, state: Bundle?) {
         resultView = view.findViewById(R.id.tvImportResult)
         continueButton = view.findViewById(R.id.btnContinueAssign)
+        AppSession.selectedClassId?.let { classId ->
+            FirebaseRepository.hasAssignmentForClass(classId) { result ->
+                if (!isAdded) return@hasAssignmentForClass
+                result.onSuccess { hasAssignment ->
+                    continueButton.text = if (hasAssignment) {
+                        "Lưu & quay lại danh sách sinh viên"
+                    } else {
+                        "Lưu dữ liệu & phân công  →"
+                    }
+                }
+            }
+        }
         view.findViewById<View>(R.id.btnBack).setOnClickListener { parentFragmentManager.popBackStack() }
         view.findViewById<View>(R.id.btnChooseFile).setOnClickListener {
             chooseCsv.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain"))
@@ -42,12 +54,26 @@ class ImportStudentsFragment : Fragment() {
             FirebaseRepository.importStudents(parsedStudents) { result ->
                 if (!isAdded) return@importStudents
                 result.onSuccess { count ->
-                    toast("Đã lưu $count sinh viên vào Firestore")
-                    (requireActivity() as MainActivity).showFragment(AssignTeacherFragment())
+                    toast("Đã thêm $count sinh viên")
+                    navigateAfterImport()
                 }.onFailure {
                     continueButton.isEnabled = true
                     toast(it.message ?: "Không thể nhập danh sách")
                 }
+            }
+        }
+    }
+
+    private fun navigateAfterImport() {
+        val classId = AppSession.selectedClassId.orEmpty()
+        FirebaseRepository.hasAssignmentForClass(classId) { result ->
+            if (!isAdded) return@hasAssignmentForClass
+            result.onSuccess { hasAssignment ->
+                val destination = if (hasAssignment) AddStudentsFragment() else AssignTeacherFragment()
+                (requireActivity() as MainActivity).showFragment(destination)
+            }.onFailure {
+                toast(it.message ?: "Không kiểm tra được phân công của lớp")
+                (requireActivity() as MainActivity).showFragment(AddStudentsFragment())
             }
         }
     }
@@ -60,7 +86,7 @@ class ImportStudentsFragment : Fragment() {
         }
         val fileName = queryFileName(uri)
         if (fileName.endsWith(".xlsx", true) || fileName.endsWith(".xls", true)) {
-            toast("Hiện tại Backend hỗ trợ CSV. Hãy lưu file Excel thành CSV UTF-8")
+            toast("Ứng dụng hiện hỗ trợ tệp CSV. Hãy lưu file Excel thành CSV UTF-8")
             return
         }
         runCatching {
@@ -107,7 +133,7 @@ class ImportStudentsFragment : Fragment() {
             continueButton.isEnabled = students.isNotEmpty()
             resultView.setBackgroundResource(R.drawable.bg_success)
             resultView.setTextColor(requireContext().getColor(R.color.green_600))
-            resultView.text = "✓  KIỂM TRA HOÀN TẤT\n\n${students.size} dòng hợp lệ • Sẵn sàng lưu Firestore"
+            resultView.text = "✓  KIỂM TRA HOÀN TẤT\n\n${students.size} dòng hợp lệ • Sẵn sàng lưu dữ liệu"
         }.onFailure {
             parsedStudents = emptyList()
             continueButton.isEnabled = false

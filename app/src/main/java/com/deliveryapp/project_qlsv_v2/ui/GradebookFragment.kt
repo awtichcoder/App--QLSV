@@ -6,6 +6,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import android.widget.TextView
+import android.widget.ArrayAdapter
+import android.widget.AdapterView
+import android.widget.Spinner
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -16,18 +19,21 @@ import com.deliveryapp.project_qlsv_v2.adapter.GradeAdapter
 import com.deliveryapp.project_qlsv_v2.model.GradeItem
 import android.widget.EditText
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
+import com.deliveryapp.project_qlsv_v2.data.AppSession
+import com.deliveryapp.project_qlsv_v2.data.model.TeachingAssignment
 import com.google.firebase.firestore.ListenerRegistration
 
 class GradebookFragment : Fragment() {
     private var allStudents = emptyList<GradeItem>()
-    private var registration: ListenerRegistration? = null
+    private var assignmentRegistration: ListenerRegistration? = null
+    private var studentRegistration: ListenerRegistration? = null
+    private var currentAssignmentId: String? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         inflater.inflate(R.layout.screen_gradebook, container, false)
 
     override fun onViewCreated(view: View, state: Bundle?) {
         val gradeAdapter = GradeAdapter(emptyList())
-        val statusView = view.findViewById<TextView>(R.id.tvGradeStatus)
         view.findViewById<RecyclerView>(R.id.rvGrades).apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = gradeAdapter
@@ -46,66 +52,114 @@ class GradebookFragment : Fragment() {
         }
         view.findViewById<View>(R.id.btnSaveGrades).setOnClickListener {
             if (gradeAdapter.hasInvalidScores()) {
-                statusView.text = "⚠ Điểm phải là số từ 0 đến 10"
                 toast("Có điểm không hợp lệ, vui lòng kiểm tra lại")
                 return@setOnClickListener
             }
             val scores = gradeAdapter.getScores()
             if (scores.isEmpty()) {
-                toast("Hãy nhập ít nhất một điểm quá trình")
+                toast("Hãy nhập đủ điểm 20%, 30% và 50% cho ít nhất một sinh viên")
                 return@setOnClickListener
             }
-            FirebaseRepository.saveProcessGrades(scores) { result ->
-                if (!isAdded) return@saveProcessGrades
+            FirebaseRepository.saveGrades(scores) { result ->
+                if (!isAdded) return@saveGrades
                 result.onSuccess {
-                    statusView.text = "✓ Đã lưu ${scores.size} điểm quá trình"
-                    toast("Đã lưu điểm quá trình vào Firestore")
+                    toast("Đã lưu bảng điểm thành công")
                 }
                     .onFailure { toast(it.message ?: "Không thể lưu bảng điểm") }
             }
         }
 
-        FirebaseRepository.loadTeacherAssignment { result ->
-            if (!isAdded) return@loadTeacherAssignment
-            result.onSuccess { assignment ->
-                view.findViewById<TextView>(R.id.tvGradeSubject).text = assignment.subjectName
-                view.findViewById<TextView>(R.id.tvGradeClass).text = assignment.classCode
-                view.findViewById<TextView>(R.id.tvGradeSemester).text =
-                    "${assignment.semester}\n${assignment.academicYear}"
-                registration?.remove()
-                registration = FirebaseRepository.observeStudents(
-                    assignment.classId,
-                    onChange = { students ->
-                        FirebaseRepository.loadProcessGrades(assignment.assignmentId) { gradesResult ->
-                            if (!isAdded) return@loadProcessGrades
-                            gradesResult.onSuccess { savedScores ->
-                                allStudents = students.map { student ->
-                                    val savedScore = savedScores[student.studentId]
-                                    GradeItem(
-                                        avatar = initials(student.fullName),
-                                        name = student.fullName,
-                                        codeAndAverage = savedScore?.let {
-                                            "${student.studentCode} • Đã lưu ${formatScore(it)}"
-                                        } ?: "${student.studentCode} • Chưa nhập điểm",
-                                        score = savedScore?.let(::formatScore).orEmpty(),
-                                        studentId = student.studentId
-                                    )
-                                }
-                                view.findViewById<TextView>(R.id.tvGradeClass).text =
-                                    "${assignment.classCode} • ${students.size} sinh viên"
-                                gradeAdapter.submitList(allStudents)
-                            }.onFailure { toast(it.message ?: "Không tải được điểm đã lưu") }
-                        }
-                    },
-                    onError = { toast(it.message ?: "Không tải được sinh viên") }
-                )
-            }.onFailure { toast(it.message ?: "Chưa có lớp được phân công") }
+        val assignmentSpinner = view.findViewById<Spinner>(R.id.spinnerAssignments)
+        var assignments = emptyList<TeachingAssignment>()
+        assignmentSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, selected: View?, position: Int, id: Long) {
+                assignments.getOrNull(position)?.let { assignment ->
+                    showAssignment(view, gradeAdapter, assignment)
+                }
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
+        assignmentRegistration = FirebaseRepository.observeTeacherAssignments(
+            onChange = { updatedAssignments ->
+                if (!isAdded) return@observeTeacherAssignments
+                assignments = updatedAssignments
+                if (assignments.isEmpty()) {
+                    currentAssignmentId = null
+                    allStudents = emptyList()
+                    gradeAdapter.resetList(emptyList())
+                    return@observeTeacherAssignments
+                }
+                val labels = assignments.map {
+                    "${it.classCode} • ${it.subjectName} • ${it.semester}"
+                }
+                assignmentSpinner.adapter = ArrayAdapter(
+                    requireContext(),
+                    android.R.layout.simple_spinner_item,
+                    labels
+                ).apply {
+                    setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+                }
+                val selectedIndex = assignments.indexOfFirst {
+                    it.assignmentId == AppSession.selectedAssignmentId
+                }.takeIf { it >= 0 } ?: 0
+                assignmentSpinner.setSelection(selectedIndex)
+            },
+            onError = { toast(it.message ?: "Không tải được danh sách phân công") }
+        )
+    }
+
+    private fun showAssignment(
+        view: View,
+        gradeAdapter: GradeAdapter,
+        assignment: TeachingAssignment
+    ) {
+        if (currentAssignmentId == assignment.assignmentId) return
+        currentAssignmentId = assignment.assignmentId
+        AppSession.selectedAssignmentId = assignment.assignmentId
+        AppSession.selectedClassId = assignment.classId
+        allStudents = emptyList()
+        gradeAdapter.resetList(emptyList())
+        view.findViewById<TextView>(R.id.tvGradeSubject).text = assignment.subjectName
+        view.findViewById<TextView>(R.id.tvGradeClass).text = assignment.classCode
+        view.findViewById<TextView>(R.id.tvGradeSemester).text =
+            "${assignment.semester}\n${assignment.academicYear}"
+        studentRegistration?.remove()
+        studentRegistration = FirebaseRepository.observeStudents(
+            assignment.classId,
+            onChange = { students ->
+                FirebaseRepository.loadGrades(assignment.assignmentId) { gradesResult ->
+                    if (!isAdded || currentAssignmentId != assignment.assignmentId) return@loadGrades
+                    gradesResult.onSuccess { savedGrades ->
+                        allStudents = students.map { student ->
+                            val grade = savedGrades[student.studentId]
+                            GradeItem(
+                                avatar = initials(student.fullName),
+                                name = student.fullName,
+                                codeAndAverage = grade?.let {
+                                    "${student.studentCode} • TB ${formatScore(it.averageScore)}"
+                                } ?: "${student.studentCode} • Chưa nhập điểm",
+                                processScore = grade?.processScore?.let(::formatScore).orEmpty(),
+                                midtermScore = grade?.midtermScore?.let(::formatScore).orEmpty(),
+                                finalScore = grade?.finalScore?.let(::formatScore).orEmpty(),
+                                studentId = student.studentId
+                            )
+                        }
+                        view.findViewById<TextView>(R.id.tvGradeClass).text =
+                            "${assignment.classCode} • ${students.size} sinh viên"
+                        gradeAdapter.resetList(allStudents)
+                    }.onFailure { toast(it.message ?: "Không tải được điểm đã lưu") }
+                }
+            },
+            onError = { toast(it.message ?: "Không tải được sinh viên") }
+        )
     }
 
     override fun onDestroyView() {
-        registration?.remove()
-        registration = null
+        assignmentRegistration?.remove()
+        assignmentRegistration = null
+        studentRegistration?.remove()
+        studentRegistration = null
         super.onDestroyView()
     }
 

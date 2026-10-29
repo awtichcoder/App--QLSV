@@ -1,60 +1,196 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools" android:layout_width="match_parent"
-    android:layout_height="match_parent" android:background="@color/surface_bg"
-    android:fillViewport="true" tools:context=".ui.AdminDashboardFragment">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:paddingStart="18dp" android:paddingTop="22dp"
-        android:paddingEnd="18dp" android:paddingBottom="24dp">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:text="Xin chào, Admin" android:textColor="@color/text_secondary" android:textSize="13sp" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="3dp" android:text="Tổng quan học vụ" android:textColor="@color/text_primary"
-            android:textSize="27sp" android:textStyle="bold" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="4dp" android:text="Học kỳ 1 • 2026–2027"
-            android:textColor="@color/text_secondary" android:textSize="13sp" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="132dp"
-            android:layout_marginTop="20dp" android:background="@drawable/bg_navy_card"
-            android:orientation="vertical" android:padding="18dp">
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="TIẾN ĐỘ DỮ LIỆU" android:textColor="#DBEAFE" android:textSize="11sp" android:textStyle="bold" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="8dp" android:text="86%" android:textColor="@color/white"
-                android:textSize="34sp" android:textStyle="bold" />
-            <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent"
-                android:layout_height="5dp" android:layout_marginTop="8dp" android:max="100" android:progress="86"
-                android:progressTint="@color/white" android:progressBackgroundTint="#55FFFFFF" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="7dp" android:text="1.248 sinh viên đã có điểm cập nhật"
-                android:textColor="#E0F2FE" android:textSize="11sp" />
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/surface_bg"
+    android:fillViewport="true"
+    tools:context=".ui.AdminDashboardFragment">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="24dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="28dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Xin chào, Admin"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:text="Tổng quan học vụ"
+            android:textColor="@color/text_primary"
+            android:textSize="27sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Học kỳ 1 • 2026–2027"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="150dp"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_navy_card"
+            android:orientation="vertical"
+            android:padding="18dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="TIẾN ĐỘ CẬP NHẬT ĐIỂM"
+                android:textColor="#DBEAFE"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvDataProgress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:text="0%"
+                android:textColor="@color/white"
+                android:textSize="34sp"
+                android:textStyle="bold" />
+
+            <ProgressBar
+                android:id="@+id/progressData"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="6dp"
+                android:layout_marginTop="8dp"
+                android:max="100"
+                android:progress="0"
+                android:progressBackgroundTint="#55FFFFFF"
+                android:progressTint="@color/white" />
+
+            <TextView
+                android:id="@+id/tvDataProgressDetail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:maxLines="1"
+                android:text="Chưa có sinh viên được cập nhật điểm"
+                android:textColor="#E0F2FE"
+                android:textSize="11sp" />
         </LinearLayout>
-        <androidx.recyclerview.widget.RecyclerView android:id="@+id/rvStats"
-            android:layout_width="match_parent" android:layout_height="216dp" android:layout_marginTop="12dp"
-            android:nestedScrollingEnabled="false" tools:itemCount="4" tools:listitem="@layout/item_stat" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="12dp" android:text="Thao tác nhanh" android:textColor="@color/text_primary"
-            android:textSize="17sp" android:textStyle="bold" />
-        <Button android:id="@+id/btnCreateClass" android:layout_width="match_parent" android:layout_height="54dp"
-            android:layout_marginTop="12dp" android:background="@drawable/bg_primary_button"
-            android:text="＋  Thiết lập lớp mới" android:textAllCaps="false" android:textColor="@color/white" android:textStyle="bold" />
-        <Button android:id="@+id/btnAccounts" android:layout_width="match_parent" android:layout_height="54dp"
-            android:layout_marginTop="10dp" android:background="@drawable/bg_secondary_button"
-            android:text="✓  Duyệt 5 tài khoản" android:textAllCaps="false" android:textColor="@color/blue_700" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="66dp"
-            android:layout_marginTop="20dp" android:background="@drawable/bg_card" android:gravity="center"
-            android:orientation="horizontal" android:padding="6dp">
-            <TextView android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
-                android:gravity="center" android:text="●\nTổng quan" android:textColor="@color/blue_700" android:textSize="11sp" />
-            <TextView android:id="@+id/btnStudents" android:layout_width="0dp" android:layout_height="match_parent"
-                android:layout_weight="1" android:gravity="center" android:text="♟\nSinh viên" android:textColor="@color/text_secondary" android:textSize="11sp" />
-            <TextView android:id="@+id/btnAcademicData" android:layout_width="0dp" android:layout_height="match_parent"
-                android:layout_weight="1" android:gravity="center" android:text="▦\nDữ liệu" android:textColor="@color/text_secondary" android:textSize="11sp" />
-            <TextView android:id="@+id/btnStatistics" android:layout_width="0dp" android:layout_height="match_parent"
-                android:layout_weight="1" android:gravity="center" android:text="▥\nThống kê" android:textColor="@color/text_secondary" android:textSize="11sp" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/rvStats"
+            android:layout_width="match_parent"
+            android:layout_height="216dp"
+            android:layout_marginTop="12dp"
+            android:nestedScrollingEnabled="false"
+            tools:itemCount="4"
+            tools:listitem="@layout/item_stat" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:text="Thao tác nhanh"
+            android:textColor="@color/text_primary"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnCreateClass"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginTop="12dp"
+            android:text="Tạo lớp học mới" />
+
+        <Button
+            android:id="@+id/btnAccounts"
+            style="@style/Widget.ProjectQLSVV2.Button.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginTop="10dp"
+            android:text="Không có tài khoản chờ duyệt" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="78dp"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_card"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:orientation="vertical">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:contentDescription="Tổng quan" android:src="@drawable/ic_home" app:tint="@color/blue_700" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Tổng quan" android:textColor="@color/blue_700" android:textSize="11sp" android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnStudents"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:contentDescription="Sinh viên" android:src="@drawable/ic_student" app:tint="@color/text_secondary" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Sinh viên" android:textColor="@color/text_secondary" android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnAcademicData"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:contentDescription="Lớp và môn" android:src="@drawable/ic_academic" app:tint="@color/text_secondary" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Lớp &amp; môn" android:textColor="@color/text_secondary" android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/btnStatistics"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:orientation="vertical">
+                <ImageView android:layout_width="22dp" android:layout_height="22dp" android:contentDescription="Thống kê" android:src="@drawable/ic_statistics" app:tint="@color/text_secondary" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Thống kê" android:textColor="@color/text_secondary" android:textSize="11sp" />
+            </LinearLayout>
         </LinearLayout>
-        <TextView android:id="@+id/btnLogout" android:layout_width="match_parent"
-            android:layout_height="44dp" android:layout_marginTop="8dp" android:gravity="center"
-            android:text="Đăng xuất" android:textColor="@color/red_600" android:textSize="13sp" android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnLogout"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="Đăng xuất"
+            android:textColor="@color/red_600"
+            android:textSize="13sp"
+            android:textStyle="bold" />
     </LinearLayout>
 </ScrollView>

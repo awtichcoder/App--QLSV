@@ -8,7 +8,7 @@
         <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Thêm sinh viên" android:textColor="@color/text_primary" android:textSize="17sp" android:textStyle="bold" />
         <View android:layout_width="42dp" android:layout_height="1dp" />
     </LinearLayout>
-    <TextView android:layout_width="match_parent" android:layout_height="44dp" android:background="@drawable/bg_step" android:gravity="center_vertical" android:paddingStart="13dp" android:text="BƯỚC 02/04  •  CHỌN CÁCH THÊM" android:textColor="@color/blue_700" android:textSize="12sp" android:textStyle="bold" />
+
     <EditText android:id="@+id/edtStudentSearch" android:layout_width="match_parent" android:layout_height="46dp" android:layout_marginTop="14dp" android:background="@drawable/bg_input" android:hint="⌕  Tìm theo tên hoặc mã sinh viên" android:paddingStart="14dp" android:paddingEnd="14dp" android:textSize="13sp" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="38dp" android:layout_marginTop="10dp" android:orientation="horizontal">
         <TextView android:id="@+id/tvStudentCount" android:layout_width="wrap_content" android:layout_height="32dp" android:background="@drawable/bg_step" android:gravity="center" android:paddingStart="14dp" android:paddingEnd="14dp" android:text="Tất cả 0" android:textColor="@color/blue_700" android:textSize="12sp" android:textStyle="bold" />
@@ -19,7 +19,7 @@
         <TextView android:id="@+id/tvSelectedClass" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Hãy chọn lớp trước khi thêm dữ liệu" android:textColor="@color/text_primary" android:textSize="13sp" android:textStyle="bold" />
         <LinearLayout android:layout_width="match_parent" android:layout_height="50dp" android:layout_marginTop="9dp" android:orientation="horizontal">
             <Button android:id="@+id/btnImportExcel" android:layout_width="0dp" android:layout_height="50dp" android:layout_weight="1" android:background="@drawable/bg_primary_button" android:text="Tải file CSV" android:textAllCaps="false" android:textColor="@color/white" android:textSize="12sp" android:textStyle="bold" />
-            <Button android:id="@+id/btnAddStudent" android:layout_width="0dp" android:layout_height="50dp" android:layout_marginStart="8dp" android:layout_weight="1" android:background="@drawable/bg_secondary_button" android:text="Nhập từng em" android:textAllCaps="false" android:textColor="@color/blue_700" android:textSize="12sp" />
+            <Button style="@style/Widget.ProjectQLSVV2.Button.Secondary" android:id="@+id/btnAddStudent" android:layout_width="0dp" android:layout_height="50dp" android:layout_marginStart="8dp" android:layout_weight="1" android:text="Nhập từng em" android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
