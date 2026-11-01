@@ -133,7 +133,7 @@ class ImportStudentsFragment : Fragment() {
             continueButton.isEnabled = students.isNotEmpty()
             resultView.setBackgroundResource(R.drawable.bg_success)
             resultView.setTextColor(requireContext().getColor(R.color.green_600))
-            resultView.text = "✓  KIỂM TRA HOÀN TẤT\n\n${students.size} dòng hợp lệ • Sẵn sàng lưu dữ liệu"
+            resultView.text = "  KIỂM TRA HOÀN TẤT\n\n${students.size} dòng hợp lệ • Sẵn sàng lưu dữ liệu"
         }.onFailure {
             parsedStudents = emptyList()
             continueButton.isEnabled = false

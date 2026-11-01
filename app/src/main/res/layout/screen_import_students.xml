@@ -1,21 +1,130 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@color/surface_bg" android:fillViewport="true">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="22dp">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
-            <TextView android:id="@+id/btnBack" android:layout_width="42dp" android:layout_height="48dp" android:gravity="center_vertical" android:text="‹" android:textColor="@color/text_primary" android:textSize="28sp" />
-            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Tải danh sách sinh viên" android:textColor="@color/text_primary" android:textSize="17sp" android:textStyle="bold" />
-            <View android:layout_width="42dp" android:layout_height="1dp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="22dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnBack"
+                android:layout_width="42dp"
+                android:layout_height="48dp"
+                android:gravity="center_vertical"
+                android:text="‹"
+                android:textColor="@color/text_primary"
+                android:textSize="28sp" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="Tải danh sách sinh viên"
+                android:textColor="@color/text_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <View
+                android:layout_width="42dp"
+                android:layout_height="1dp" />
         </LinearLayout>
-        <TextView android:layout_width="match_parent" android:layout_height="46dp" android:background="@drawable/bg_step" android:gravity="center_vertical" android:paddingStart="14dp" android:text="BƯỚC 03A/04  •  FILE CSV &amp; KIỂM TRA" android:textColor="@color/blue_700" android:textSize="12sp" android:textStyle="bold" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="190dp" android:layout_marginTop="20dp" android:background="@drawable/bg_card" android:gravity="center" android:orientation="vertical" android:padding="20dp">
-            <TextView android:layout_width="58dp" android:layout_height="58dp" android:background="@drawable/bg_circle_blue" android:gravity="center" android:text="⇧" android:textColor="@color/blue_700" android:textSize="27sp" android:textStyle="bold" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Chọn danh sách sinh viên CSV" android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:text="Cột: mã SV, họ tên, ngày sinh, email, SĐT" android:textColor="@color/text_secondary" android:textSize="12sp" />
-            <Button style="@style/Widget.ProjectQLSVV2.Button.Secondary" android:id="@+id/btnChooseFile" android:layout_width="160dp" android:layout_height="46dp" android:layout_marginTop="14dp" android:text="Chọn tệp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="217dp"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_card"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="20dp">
+
+            <TextView
+                android:layout_width="58dp"
+                android:layout_height="58dp"
+                android:background="@drawable/bg_circle_blue"
+                android:gravity="center"
+                android:text="⇧"
+                android:textColor="@color/blue_700"
+                android:textSize="27sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="Chọn danh sách sinh viên CSV"
+                android:textColor="@color/text_primary"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:text="Cột: mã SV, họ tên, ngày sinh, email, SĐT"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/btnChooseFile"
+                style="@style/Widget.ProjectQLSVV2.Button.Secondary"
+                android:layout_width="160dp"
+                android:layout_height="46dp"
+                android:layout_marginTop="14dp"
+                android:text="Chọn tệp" />
         </LinearLayout>
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="Định dạng cột" android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
-        <TextView android:layout_width="match_parent" android:layout_height="72dp" android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:gravity="center_vertical" android:padding="14dp" android:text="Mã sinh viên, Họ tên, Ngày sinh, Giới tính, Email, Số điện thoại, Địa chỉ" android:textColor="@color/blue_700" android:textSize="12sp" />
-        <TextView android:id="@+id/tvImportResult" android:layout_width="match_parent" android:layout_height="106dp" android:layout_marginTop="18dp" android:background="@drawable/bg_card" android:gravity="center_vertical" android:padding="15dp" android:text="Chưa chọn tệp CSV" android:textColor="@color/text_secondary" android:textSize="13sp" android:textStyle="bold" />
-        <Button android:id="@+id/btnContinueAssign" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="24dp" android:background="@drawable/bg_primary_button" android:enabled="false" android:text="Lưu dữ liệu &amp; phân công  →" android:textAllCaps="false" android:textColor="@color/white" android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="Định dạng cột"
+            android:textColor="@color/text_primary"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="72dp"
+            android:layout_marginTop="9dp"
+            android:background="@drawable/bg_card"
+            android:gravity="center_vertical"
+            android:padding="14dp"
+            android:text="Mã sinh viên, Họ tên, Ngày sinh, Giới tính, Email, Số điện thoại, Địa chỉ"
+            android:textColor="@color/blue_700"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/tvImportResult"
+            android:layout_width="match_parent"
+            android:layout_height="106dp"
+            android:layout_marginTop="18dp"
+            android:background="@drawable/bg_card"
+            android:gravity="center_vertical"
+            android:padding="15dp"
+            android:text="Chưa chọn tệp CSV"
+            android:textColor="@color/text_secondary"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnContinueAssign"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginTop="24dp"
+            android:background="@drawable/bg_primary_button"
+            android:enabled="false"
+            android:text="Lưu dữ liệu &amp; phân công  →"
+            android:textAllCaps="false"
+            android:textColor="@color/white"
+            android:textStyle="bold" />
     </LinearLayout>
 </ScrollView>
