@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import com.deliveryapp.project_qlsv_v2.MainActivity
 import com.deliveryapp.project_qlsv_v2.R
@@ -18,6 +19,12 @@ class StudentProfileFragment : Fragment() {
     override fun onViewCreated(view: View, state: Bundle?) {
         view.findViewById<View>(R.id.btnBack).setOnClickListener { parentFragmentManager.popBackStack() }
         val studentId = AppSession.selectedStudentId.orEmpty()
+        view.findViewById<View>(R.id.btnEditStudent).setOnClickListener {
+            (requireActivity() as MainActivity).showFragment(ManualStudentFragment.newInstance(studentId))
+        }
+        view.findViewById<View>(R.id.btnDeleteStudent).setOnClickListener {
+            confirmDeleteStudent(studentId)
+        }
         FirebaseRepository.loadStudent(studentId) { result ->
             if (!isAdded) return@loadStudent
             result.onSuccess { student ->
@@ -52,6 +59,24 @@ class StudentProfileFragment : Fragment() {
         .takeLast(2).map { it.first() }.joinToString("").uppercase()
 
     private fun formatScore(score: Double): String = "%.2f".format(score)
+
+    private fun confirmDeleteStudent(studentId: String) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Xóa sinh viên?")
+            .setMessage("Chỉ có thể xóa sinh viên chưa có điểm. Thao tác này không thể hoàn tác.")
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Xóa") { _, _ ->
+                FirebaseRepository.deleteStudent(studentId) { result ->
+                    if (!isAdded) return@deleteStudent
+                    result.onSuccess {
+                        AppSession.selectedStudentId = null
+                        toast("Đã xóa sinh viên")
+                        parentFragmentManager.popBackStack()
+                    }.onFailure { toast(it.message ?: "Không thể xóa sinh viên") }
+                }
+            }
+            .show()
+    }
 
     private fun toast(message: String) =
         Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()

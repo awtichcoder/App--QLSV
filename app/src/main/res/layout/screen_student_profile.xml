@@ -7,6 +7,10 @@
         <TextView android:id="@+id/tvStudentPersonalInfo" android:layout_width="match_parent" android:layout_height="150dp" android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:gravity="center_vertical" android:padding="16dp" android:text="Đang tải thông tin cá nhân..." android:textColor="@color/text_primary" android:textSize="13sp" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="Thông tin học tập" android:textColor="@color/text_primary" android:textSize="16sp" android:textStyle="bold" />
         <TextView android:id="@+id/tvStudentAcademicInfo" android:layout_width="match_parent" android:layout_height="134dp" android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:gravity="center_vertical" android:padding="16dp" android:text="Đang tải thông tin học tập..." android:textColor="@color/text_primary" android:textSize="13sp" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="18dp" android:orientation="horizontal">
+            <Button android:id="@+id/btnEditStudent" style="@style/Widget.ProjectQLSVV2.Button.Secondary" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:text="Sửa sinh viên" />
+            <Button android:id="@+id/btnDeleteStudent" style="@style/Widget.ProjectQLSVV2.Button.Danger" android:layout_width="0dp" android:layout_height="match_parent" android:layout_marginStart="10dp" android:layout_weight="1" android:text="Xóa sinh viên" />
+        </LinearLayout>
         <Button android:id="@+id/btnViewResults" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="18dp" android:background="@drawable/bg_primary_button" android:text="Xem kết quả học tập" android:textAllCaps="false" android:textColor="@color/white" android:textStyle="bold" />
     </LinearLayout>
 </ScrollView>

@@ -1,5 +1,17 @@
 <resources>
     <string name="app_name">UniManager</string>
     <string name="app_subtitle">Quản lý sinh viên</string>
+    <string-array name="departments">
+        <item>Công nghệ thông tin</item>
+        <item>Kỹ thuật phần mềm</item>
+        <item>Hệ thống thông tin</item>
+        <item>An toàn thông tin</item>
+        <item>Khoa học máy tính</item>
+    </string-array>
+    <string-array name="student_genders">
+        <item>Nam</item>
+        <item>Nữ</item>
+        <item>Khác</item>
+    </string-array>
     <!-- UI prototype strings are currently kept in layout files for readability. -->
 </resources>

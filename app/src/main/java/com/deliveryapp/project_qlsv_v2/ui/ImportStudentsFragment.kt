@@ -15,6 +15,7 @@ import com.deliveryapp.project_qlsv_v2.MainActivity
 import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.data.AppSession
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
+import com.deliveryapp.project_qlsv_v2.data.StudentDataValidator
 import com.deliveryapp.project_qlsv_v2.data.model.Student
 import java.text.Normalizer
 
@@ -116,11 +117,20 @@ class ImportStudentsFragment : Fragment() {
                     require(code.isNotBlank() && name.isNotBlank()) {
                         "Dòng ${rowIndex + 2} thiếu mã sinh viên hoặc họ tên"
                     }
+                    val birthDate = cells.valueAt(birthIndex).trim()
+                    StudentDataValidator.validateBirthDate(birthDate)?.let { message ->
+                        error("Dòng ${rowIndex + 2}: $message")
+                    }
+                    val rawGender = cells.valueAt(genderIndex).trim()
+                    val gender = StudentDataValidator.normalizeGender(rawGender)
+                    require(gender != null) {
+                        "Dòng ${rowIndex + 2}: giới tính chỉ được ghi Nam, Nữ hoặc Khác"
+                    }
                     Student(
                         studentCode = code,
                         fullName = name,
-                        dateOfBirth = cells.valueAt(birthIndex).trim(),
-                        gender = cells.valueAt(genderIndex).trim(),
+                        dateOfBirth = birthDate,
+                        gender = gender,
                         email = cells.valueAt(emailIndex).trim(),
                         phone = cells.valueAt(phoneIndex).trim(),
                         address = cells.valueAt(addressIndex).trim(),

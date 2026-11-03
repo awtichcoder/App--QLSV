@@ -11,8 +11,11 @@ Firestore để thực hiện quy trình quản lý sinh viên.
 - Xem tổng quan số lượng sinh viên, giảng viên, lớp và môn học.
 - Quản lý tài khoản và vai trò.
 - Tạo lớp học mới.
+- Sửa lớp và xóa lớp chưa có sinh viên/phân công.
 - Thêm sinh viên bằng file CSV UTF-8 hoặc nhập từng sinh viên.
+- Sửa sinh viên và xóa sinh viên chưa có điểm.
 - Kiểm tra dữ liệu sinh viên trước khi phân công.
+- Chọn ngày sinh, giới tính và khoa/bộ môn từ dữ liệu hợp lệ.
 - Phân công giảng viên theo lớp và môn học.
 - Xem hồ sơ, kết quả học tập và thống kê.
 

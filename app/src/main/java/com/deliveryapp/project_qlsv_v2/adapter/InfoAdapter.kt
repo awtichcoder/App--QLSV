@@ -10,6 +10,7 @@ import com.deliveryapp.project_qlsv_v2.model.InfoItem
 
 class InfoAdapter(
     initialItems: List<InfoItem>,
+    private val onAction: (InfoItem) -> Unit = {},
     private val onClick: (InfoItem) -> Unit = {}
 ) : RecyclerView.Adapter<InfoAdapter.InfoViewHolder>() {
 
@@ -35,6 +36,7 @@ class InfoAdapter(
         val item = items[position]
         holder.bind(item)
         holder.itemView.setOnClickListener { onClick(item) }
+        holder.action.setOnClickListener { onAction(item) }
     }
 
     override fun getItemCount(): Int = items.size
@@ -44,12 +46,14 @@ class InfoAdapter(
         private val title: TextView = itemView.findViewById(R.id.tvTitle)
         private val subtitle: TextView = itemView.findViewById(R.id.tvSubtitle)
         private val badge: TextView = itemView.findViewById(R.id.tvBadge)
+        val action: TextView = itemView.findViewById(R.id.btnItemAction)
 
         fun bind(item: InfoItem) {
             avatar.text = item.avatar
             title.text = item.title
             subtitle.text = item.subtitle
             badge.text = item.badge
+            action.visibility = if (item.actionsEnabled) View.VISIBLE else View.GONE
         }
     }
 }

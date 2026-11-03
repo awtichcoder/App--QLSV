@@ -10,7 +10,8 @@ data class InfoItem(
     val title: String,
     val subtitle: String,
     val badge: String,
-    val id: String = ""
+    val id: String = "",
+    val actionsEnabled: Boolean = false
 )
 
 data class GradeItem(

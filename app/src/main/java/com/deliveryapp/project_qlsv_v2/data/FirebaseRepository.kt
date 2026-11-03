@@ -195,6 +195,93 @@ object FirebaseRepository {
         }.addOnFailureListener { callback(Result.failure(it)) }
     }
 
+    fun loadClass(classId: String, callback: (Result<SchoolClass>) -> Unit) {
+        if (classId.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Chưa chọn lớp")))
+            return
+        }
+        db.collection(CLASSES).document(classId).get()
+            .addOnSuccessListener { document ->
+                val schoolClass = document.toObject(SchoolClass::class.java)
+                if (schoolClass == null) {
+                    callback(Result.failure(IllegalStateException("Không tìm thấy lớp $classId")))
+                } else {
+                    schoolClass.classId = document.id
+                    callback(Result.success(schoolClass))
+                }
+            }
+            .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun updateClass(schoolClass: SchoolClass, callback: (Result<Unit>) -> Unit) {
+        val id = schoolClass.classId.ifBlank { schoolClass.classCode }.trim().uppercase()
+        if (id.isBlank() || schoolClass.className.isBlank() || schoolClass.department.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Lớp phải có mã, tên và khoa/bộ môn")))
+            return
+        }
+        db.collection(CLASSES).document(id).get()
+            .addOnSuccessListener { document ->
+                if (!document.exists()) {
+                    callback(Result.failure(IllegalStateException("Không tìm thấy lớp $id")))
+                    return@addOnSuccessListener
+                }
+                db.collection(ASSIGNMENTS).whereEqualTo("classId", id).get()
+                    .addOnSuccessListener { assignments ->
+                        val batch = db.batch()
+                        batch.update(
+                            db.collection(CLASSES).document(id),
+                            mapOf(
+                                "className" to schoolClass.className.trim(),
+                                "cohort" to schoolClass.cohort.trim(),
+                                "semester" to schoolClass.semester.trim(),
+                                "department" to schoolClass.department.trim(),
+                                "status" to schoolClass.status
+                            )
+                        )
+                        assignments.documents.forEach { assignment ->
+                            batch.update(
+                                assignment.reference,
+                                mapOf(
+                                    "classCode" to id,
+                                    "semester" to schoolClass.semester.trim()
+                                )
+                            )
+                        }
+                        batch.commit()
+                            .addOnSuccessListener { callback(Result.success(Unit)) }
+                            .addOnFailureListener { callback(Result.failure(it)) }
+                    }
+                    .addOnFailureListener { callback(Result.failure(it)) }
+            }
+            .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun deleteClass(classId: String, callback: (Result<Unit>) -> Unit) {
+        if (classId.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Chưa chọn lớp")))
+            return
+        }
+        db.collection(STUDENTS).whereEqualTo("classId", classId).limit(1).get()
+            .addOnSuccessListener { students ->
+                if (!students.isEmpty) {
+                    callback(Result.failure(IllegalStateException("Không thể xóa lớp đang có sinh viên")))
+                    return@addOnSuccessListener
+                }
+                db.collection(ASSIGNMENTS).whereEqualTo("classId", classId).limit(1).get()
+                    .addOnSuccessListener { assignments ->
+                        if (!assignments.isEmpty) {
+                            callback(Result.failure(IllegalStateException("Không thể xóa lớp đang có phân công giảng dạy")))
+                        } else {
+                            db.collection(CLASSES).document(classId).delete()
+                                .addOnSuccessListener { callback(Result.success(Unit)) }
+                                .addOnFailureListener { callback(Result.failure(it)) }
+                        }
+                    }
+                    .addOnFailureListener { callback(Result.failure(it)) }
+            }
+            .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
     fun observeClasses(
         onChange: (List<SchoolClass>) -> Unit,
         onError: (Exception) -> Unit
@@ -227,6 +314,16 @@ object FirebaseRepository {
             callback(Result.failure(IllegalArgumentException("Mã sinh viên không được để trống")))
             return
         }
+        StudentDataValidator.validateBirthDate(student.dateOfBirth)?.let { message ->
+            callback(Result.failure(IllegalArgumentException(message)))
+            return
+        }
+        val normalizedGender = StudentDataValidator.normalizeGender(student.gender)
+        if (normalizedGender == null) {
+            callback(Result.failure(IllegalArgumentException("Giới tính chỉ được chọn Nam, Nữ hoặc Khác")))
+            return
+        }
+        student.gender = normalizedGender
         val reference = db.collection(STUDENTS).document(id)
         reference.get().addOnSuccessListener { document ->
             if (document.exists()) {
@@ -240,6 +337,62 @@ object FirebaseRepository {
                     .addOnFailureListener { callback(Result.failure(it)) }
             }
         }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun updateStudent(student: Student, callback: (Result<Unit>) -> Unit) {
+        val id = student.studentId.ifBlank { student.studentCode }.trim().uppercase()
+        if (id.isBlank() || student.fullName.isBlank() || student.classId.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Sinh viên phải có mã, họ tên và lớp")))
+            return
+        }
+        StudentDataValidator.validateBirthDate(student.dateOfBirth)?.let { message ->
+            callback(Result.failure(IllegalArgumentException(message)))
+            return
+        }
+        val normalizedGender = StudentDataValidator.normalizeGender(student.gender)
+        if (normalizedGender == null) {
+            callback(Result.failure(IllegalArgumentException("Giới tính chỉ được chọn Nam, Nữ hoặc Khác")))
+            return
+        }
+        db.collection(STUDENTS).document(id).get()
+            .addOnSuccessListener { document ->
+                if (!document.exists()) {
+                    callback(Result.failure(IllegalStateException("Không tìm thấy sinh viên $id")))
+                    return@addOnSuccessListener
+                }
+                db.collection(STUDENTS).document(id).update(
+                    mapOf(
+                        "fullName" to student.fullName.trim(),
+                        "dateOfBirth" to student.dateOfBirth.trim(),
+                        "gender" to normalizedGender,
+                        "email" to student.email.trim(),
+                        "phone" to student.phone.trim(),
+                        "address" to student.address.trim(),
+                        "classId" to student.classId,
+                        "status" to student.status
+                    )
+                ).addOnSuccessListener { callback(Result.success(Unit)) }
+                    .addOnFailureListener { callback(Result.failure(it)) }
+            }
+            .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun deleteStudent(studentId: String, callback: (Result<Unit>) -> Unit) {
+        if (studentId.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Chưa chọn sinh viên")))
+            return
+        }
+        db.collection(GRADES).whereEqualTo("studentId", studentId).limit(1).get()
+            .addOnSuccessListener { grades ->
+                if (!grades.isEmpty) {
+                    callback(Result.failure(IllegalStateException("Không thể xóa sinh viên đã có điểm")))
+                } else {
+                    db.collection(STUDENTS).document(studentId).delete()
+                        .addOnSuccessListener { callback(Result.success(Unit)) }
+                        .addOnFailureListener { callback(Result.failure(it)) }
+                }
+            }
+            .addOnFailureListener { callback(Result.failure(it)) }
     }
 
     fun importStudents(students: List<Student>, callback: (Result<Int>) -> Unit) {
@@ -265,6 +418,18 @@ object FirebaseRepository {
         if (invalid != null) {
             callback(Result.failure(IllegalArgumentException("Mỗi dòng phải có mã, họ tên và lớp")))
             return
+        }
+        normalized.forEach { student ->
+            StudentDataValidator.validateBirthDate(student.dateOfBirth)?.let { message ->
+                callback(Result.failure(IllegalArgumentException("${student.studentCode}: $message")))
+                return
+            }
+            val gender = StudentDataValidator.normalizeGender(student.gender)
+            if (gender == null) {
+                callback(Result.failure(IllegalArgumentException("${student.studentCode}: giới tính không hợp lệ")))
+                return
+            }
+            student.gender = gender
         }
         val duplicatedCode = normalized.groupingBy { it.studentCode }.eachCount()
             .entries.firstOrNull { it.value > 1 }?.key

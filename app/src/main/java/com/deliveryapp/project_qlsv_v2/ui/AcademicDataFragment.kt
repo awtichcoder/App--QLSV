@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
@@ -40,23 +41,29 @@ class AcademicDataFragment : Fragment() {
             parentFragmentManager.popBackStack()
         }
 
-        dataAdapter = InfoAdapter(emptyList()) { item ->
-            when (currentMode) {
-                Mode.CLASSES -> {
-                    AppSession.selectedClassId = item.id
-                    activity.showFragment(AddStudentsFragment())
-                }
-                Mode.SUBJECTS -> {
-                    if (AppSession.selectedClassId.isNullOrBlank()) {
-                        toast("Hãy chọn một lớp trước, sau đó mở tab Môn học để phân công")
-                    } else {
-                        AppSession.selectedSubjectId = item.id
-                        AppSession.selectedSubjectName = item.title
-                        activity.showFragment(AssignTeacherFragment())
+        dataAdapter = InfoAdapter(
+            initialItems = emptyList(),
+            onClick = { item ->
+                when (currentMode) {
+                    Mode.CLASSES -> {
+                        AppSession.selectedClassId = item.id
+                        activity.showFragment(AddStudentsFragment())
+                    }
+                    Mode.SUBJECTS -> {
+                        if (AppSession.selectedClassId.isNullOrBlank()) {
+                            toast("Hãy chọn một lớp trước, sau đó mở tab Môn học để phân công")
+                        } else {
+                            AppSession.selectedSubjectId = item.id
+                            AppSession.selectedSubjectName = item.title
+                            activity.showFragment(AssignTeacherFragment())
+                        }
                     }
                 }
+            },
+            onAction = { item ->
+                if (currentMode == Mode.CLASSES) showClassActions(activity, item)
             }
-        }
+        )
         view.findViewById<RecyclerView>(R.id.rvAcademicData).apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = dataAdapter
@@ -97,7 +104,8 @@ class AcademicDataFragment : Fragment() {
                         schoolClass.classCode,
                         "${schoolClass.className} • ${schoolClass.cohort}",
                         schoolClass.status,
-                        schoolClass.classId
+                        schoolClass.classId,
+                        actionsEnabled = true
                     )
                 }
                 render(view)
@@ -139,6 +147,35 @@ class AcademicDataFragment : Fragment() {
             it.title.contains(searchKeyword, true) || it.subtitle.contains(searchKeyword, true)
         }
         dataAdapter.submitList(filtered)
+    }
+
+    private fun showClassActions(activity: MainActivity, item: InfoItem) {
+        AlertDialog.Builder(requireContext())
+            .setTitle(item.title)
+            .setItems(arrayOf("Sửa lớp", "Xóa lớp")) { _, which ->
+                when (which) {
+                    0 -> activity.showFragment(CreateClassFragment.newInstance(item.id))
+                    1 -> confirmDeleteClass(item)
+                }
+            }
+            .show()
+    }
+
+    private fun confirmDeleteClass(item: InfoItem) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Xóa lớp ${item.title}?")
+            .setMessage("Chỉ có thể xóa lớp chưa có sinh viên và chưa được phân công giảng dạy.")
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Xóa") { _, _ ->
+                FirebaseRepository.deleteClass(item.id) { result ->
+                    if (!isAdded) return@deleteClass
+                    result.onSuccess {
+                        if (AppSession.selectedClassId == item.id) AppSession.selectedClassId = null
+                        toast("Đã xóa lớp ${item.title}")
+                    }.onFailure { toast(it.message ?: "Không thể xóa lớp") }
+                }
+            }
+            .show()
     }
 
     override fun onDestroyView() {

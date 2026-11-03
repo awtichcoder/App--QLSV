@@ -6,7 +6,6 @@
             <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="Phân công giảng viên" android:textColor="@color/text_primary" android:textSize="17sp" android:textStyle="bold" />
             <View android:layout_width="42dp" android:layout_height="1dp" />
         </LinearLayout>
-        <TextView android:layout_width="match_parent" android:layout_height="46dp" android:background="@drawable/bg_step" android:gravity="center_vertical" android:paddingStart="14dp" android:text="BƯỚC 04/04  •  PHÂN CÔNG GIẢNG DẠY" android:textColor="@color/blue_700" android:textSize="12sp" android:textStyle="bold" />
 
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="Chọn giảng viên" android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
         <Spinner android:id="@+id/spinnerTeachers" android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="10dp" android:background="@drawable/bg_input" android:paddingStart="14dp" android:paddingEnd="14dp" />
