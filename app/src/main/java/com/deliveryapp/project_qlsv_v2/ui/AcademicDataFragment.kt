@@ -164,7 +164,7 @@ class AcademicDataFragment : Fragment() {
     private fun confirmDeleteClass(item: InfoItem) {
         AlertDialog.Builder(requireContext())
             .setTitle("Xóa lớp ${item.title}?")
-            .setMessage("Chỉ có thể xóa lớp chưa có sinh viên và chưa được phân công giảng dạy.")
+            .setMessage("Toàn bộ sinh viên, phân công giảng dạy và bảng điểm thuộc lớp sẽ bị xóa vĩnh viễn. Bạn có chắc chắn muốn tiếp tục?")
             .setNegativeButton("Hủy", null)
             .setPositiveButton("Xóa") { _, _ ->
                 FirebaseRepository.deleteClass(item.id) { result ->

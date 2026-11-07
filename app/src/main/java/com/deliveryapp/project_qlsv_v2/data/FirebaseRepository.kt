@@ -12,6 +12,7 @@ import com.deliveryapp.project_qlsv_v2.data.model.UserProfile
 import com.deliveryapp.project_qlsv_v2.data.model.GradeRecord
 import com.deliveryapp.project_qlsv_v2.data.model.GradeScores
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
@@ -261,25 +262,55 @@ object FirebaseRepository {
             callback(Result.failure(IllegalArgumentException("Chưa chọn lớp")))
             return
         }
-        db.collection(STUDENTS).whereEqualTo("classId", classId).limit(1).get()
-            .addOnSuccessListener { students ->
-                if (!students.isEmpty) {
-                    callback(Result.failure(IllegalStateException("Không thể xóa lớp đang có sinh viên")))
+        val studentsTask = db.collection(STUDENTS).whereEqualTo("classId", classId).get()
+        val assignmentsTask = db.collection(ASSIGNMENTS).whereEqualTo("classId", classId).get()
+        val gradesTask = db.collection(GRADES).get()
+        Tasks.whenAllComplete(studentsTask, assignmentsTask, gradesTask)
+            .addOnSuccessListener { completed ->
+                val failed = completed.firstOrNull { !it.isSuccessful }
+                if (failed != null) {
+                    callback(Result.failure(failed.exception ?: IllegalStateException("Không tải được dữ liệu lớp")))
                     return@addOnSuccessListener
                 }
-                db.collection(ASSIGNMENTS).whereEqualTo("classId", classId).limit(1).get()
-                    .addOnSuccessListener { assignments ->
-                        if (!assignments.isEmpty) {
-                            callback(Result.failure(IllegalStateException("Không thể xóa lớp đang có phân công giảng dạy")))
-                        } else {
-                            db.collection(CLASSES).document(classId).delete()
-                                .addOnSuccessListener { callback(Result.success(Unit)) }
-                                .addOnFailureListener { callback(Result.failure(it)) }
-                        }
-                    }
-                    .addOnFailureListener { callback(Result.failure(it)) }
+
+                val studentDocuments = studentsTask.result.documents
+                val assignmentDocuments = assignmentsTask.result.documents
+                val studentIds = studentDocuments.map { it.id }.toSet()
+                val assignmentIds = assignmentDocuments.map { it.id }.toSet()
+                val gradeDocuments = gradesTask.result.documents.filter { document ->
+                    document.getString("studentId") in studentIds ||
+                        document.getString("assignmentId") in assignmentIds
+                }
+                val references = buildList {
+                    addAll(gradeDocuments.map { it.reference })
+                    addAll(assignmentDocuments.map { it.reference })
+                    addAll(studentDocuments.map { it.reference })
+                    add(db.collection(CLASSES).document(classId))
+                }.distinctBy { it.path }
+                deleteReferencesInBatches(references, callback)
             }
             .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    private fun deleteReferencesInBatches(
+        references: List<DocumentReference>,
+        callback: (Result<Unit>) -> Unit
+    ) {
+        val chunks = references.chunked(450)
+
+        fun commitChunk(index: Int) {
+            if (index >= chunks.size) {
+                callback(Result.success(Unit))
+                return
+            }
+            val batch = db.batch()
+            chunks[index].forEach(batch::delete)
+            batch.commit()
+                .addOnSuccessListener { commitChunk(index + 1) }
+                .addOnFailureListener { callback(Result.failure(it)) }
+        }
+
+        commitChunk(0)
     }
 
     fun observeClasses(
@@ -713,12 +744,33 @@ object FirebaseRepository {
     fun loadStatistics(callback: (Result<StatisticsSummary>) -> Unit) {
         db.collection(GRADES).get().addOnSuccessListener { gradeSnapshot ->
             val grades = gradeSnapshot.documents.mapNotNull { it.toObject(GradeRecord::class.java) }
-            db.collection(ASSIGNMENTS).get().addOnSuccessListener { assignmentSnapshot ->
-                val teacherByAssignment = assignmentSnapshot.documents.associate { document ->
-                    document.id to (document.toObject(TeachingAssignment::class.java)?.teacherName.orEmpty())
+            val assignmentsTask = db.collection(ASSIGNMENTS).get()
+            val classesTask = db.collection(CLASSES).get()
+            val studentsTask = db.collection(STUDENTS).get()
+            Tasks.whenAllComplete(assignmentsTask, classesTask, studentsTask)
+                .addOnSuccessListener { completed ->
+                    val failed = completed.firstOrNull { !it.isSuccessful }
+                    if (failed != null) {
+                        callback(Result.failure(failed.exception ?: IllegalStateException("Không tải được dữ liệu thống kê")))
+                        return@addOnSuccessListener
+                    }
+                    val assignmentsById = assignmentsTask.result.documents.mapNotNull { document ->
+                        document.toObject(TeachingAssignment::class.java)?.let { document.id to it }
+                    }.toMap()
+                    val existingClassIds = classesTask.result.documents.map { it.id }.toSet()
+                    val studentsById = studentsTask.result.documents.mapNotNull { document ->
+                        document.toObject(Student::class.java)?.let { document.id to it }
+                    }.toMap()
+                    val validGrades = AcademicCalculator.filterValidGrades(
+                        grades,
+                        assignmentsById,
+                        studentsById,
+                        existingClassIds
+                    )
+                    val teacherByAssignment = assignmentsById.mapValues { it.value.teacherName }
+                    callback(Result.success(AcademicCalculator.summarize(validGrades, teacherByAssignment)))
                 }
-                callback(Result.success(AcademicCalculator.summarize(grades, teacherByAssignment)))
-            }.addOnFailureListener { callback(Result.failure(it)) }
+                .addOnFailureListener { callback(Result.failure(it)) }
         }.addOnFailureListener { callback(Result.failure(it)) }
     }
 }

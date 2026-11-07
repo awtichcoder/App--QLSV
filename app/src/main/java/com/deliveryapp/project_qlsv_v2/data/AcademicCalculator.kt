@@ -1,7 +1,9 @@
 package com.deliveryapp.project_qlsv_v2.data
 
 import com.deliveryapp.project_qlsv_v2.data.model.GradeRecord
+import com.deliveryapp.project_qlsv_v2.data.model.Student
 import com.deliveryapp.project_qlsv_v2.data.model.StatisticsSummary
+import com.deliveryapp.project_qlsv_v2.data.model.TeachingAssignment
 import com.deliveryapp.project_qlsv_v2.data.model.TeacherPerformance
 import kotlin.math.roundToInt
 
@@ -11,6 +13,20 @@ object AcademicCalculator {
         midtermScore: Double,
         finalScore: Double
     ): Double = processScore * 0.2 + midtermScore * 0.3 + finalScore * 0.5
+
+    fun filterValidGrades(
+        grades: List<GradeRecord>,
+        assignmentsById: Map<String, TeachingAssignment>,
+        studentsById: Map<String, Student>,
+        existingClassIds: Set<String>
+    ): List<GradeRecord> = grades.filter { grade ->
+        val assignment = assignmentsById[grade.assignmentId]
+        val student = studentsById[grade.studentId]
+        assignment != null &&
+            student != null &&
+            assignment.classId in existingClassIds &&
+            student.classId == assignment.classId
+    }
 
     fun summarize(
         grades: List<GradeRecord>,
