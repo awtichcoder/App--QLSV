@@ -44,9 +44,18 @@ data class Student(
     var phone: String = "",
     var address: String = "",
     var classId: String = "",
+    var classIds: List<String> = emptyList(),
     var status: String = "ACTIVE",
     var createdAt: Long = 0L
 )
+
+fun Student.enrolledClassIds(): List<String> = (classIds + classId)
+    .map(String::trim)
+    .filter(String::isNotBlank)
+    .distinct()
+
+fun Student.isEnrolledIn(targetClassId: String): Boolean =
+    targetClassId.isNotBlank() && targetClassId in enrolledClassIds()
 
 data class Subject(
     var subjectId: String = "",

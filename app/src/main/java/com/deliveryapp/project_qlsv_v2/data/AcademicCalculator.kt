@@ -5,6 +5,7 @@ import com.deliveryapp.project_qlsv_v2.data.model.Student
 import com.deliveryapp.project_qlsv_v2.data.model.StatisticsSummary
 import com.deliveryapp.project_qlsv_v2.data.model.TeachingAssignment
 import com.deliveryapp.project_qlsv_v2.data.model.TeacherPerformance
+import com.deliveryapp.project_qlsv_v2.data.model.isEnrolledIn
 import kotlin.math.roundToInt
 
 object AcademicCalculator {
@@ -25,7 +26,7 @@ object AcademicCalculator {
         assignment != null &&
             student != null &&
             assignment.classId in existingClassIds &&
-            student.classId == assignment.classId
+            student.isEnrolledIn(assignment.classId)
     }
 
     fun summarize(

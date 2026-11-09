@@ -36,4 +36,24 @@ class AcademicCalculatorTest {
 
         assertEquals(listOf("G1"), result.map { it.gradeId })
     }
+
+    @Test
+    fun filterValidGrades_acceptsStudentEnrolledInMultipleClasses() {
+        val assignments = mapOf(
+            "A2" to TeachingAssignment(assignmentId = "A2", classId = "C2")
+        )
+        val students = mapOf(
+            "S1" to Student(studentId = "S1", classId = "C1", classIds = listOf("C1", "C2"))
+        )
+        val grade = GradeRecord(gradeId = "G1", studentId = "S1", assignmentId = "A2")
+
+        val result = AcademicCalculator.filterValidGrades(
+            listOf(grade),
+            assignments,
+            students,
+            setOf("C1", "C2")
+        )
+
+        assertEquals(listOf("G1"), result.map { it.gradeId })
+    }
 }

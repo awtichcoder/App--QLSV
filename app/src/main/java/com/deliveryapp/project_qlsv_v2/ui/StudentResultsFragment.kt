@@ -14,6 +14,7 @@ import com.deliveryapp.project_qlsv_v2.adapter.InfoAdapter
 import com.deliveryapp.project_qlsv_v2.model.InfoItem
 import com.deliveryapp.project_qlsv_v2.data.AppSession
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
+import com.deliveryapp.project_qlsv_v2.data.model.enrolledClassIds
 
 class StudentResultsFragment : Fragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
@@ -32,7 +33,7 @@ class StudentResultsFragment : Fragment() {
                 view.findViewById<TextView>(R.id.tvResultAvatar).text = initials(student.fullName)
                 view.findViewById<TextView>(R.id.tvResultStudentName).text = student.fullName
                 view.findViewById<TextView>(R.id.tvResultStudentCode).text =
-                    "${student.studentCode} • ${student.classId}"
+                    "${student.studentCode} • ${student.enrolledClassIds().joinToString(", ")}"
                 FirebaseRepository.loadStudentResults(student.studentId) { gradeResult ->
                     if (!isAdded) return@loadStudentResults
                     gradeResult.onSuccess { results ->

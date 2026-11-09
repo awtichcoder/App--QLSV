@@ -12,6 +12,7 @@ import com.deliveryapp.project_qlsv_v2.MainActivity
 import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.data.AppSession
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
+import com.deliveryapp.project_qlsv_v2.data.model.enrolledClassIds
 
 class StudentProfileFragment : Fragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
@@ -31,7 +32,7 @@ class StudentProfileFragment : Fragment() {
                 view.findViewById<TextView>(R.id.tvStudentAvatar).text = initials(student.fullName)
                 view.findViewById<TextView>(R.id.tvStudentProfileName).text = student.fullName
                 view.findViewById<TextView>(R.id.tvStudentCodeClass).text =
-                    "${student.studentCode} • ${student.classId}"
+                    "${student.studentCode} • ${student.enrolledClassIds().joinToString(", ")}"
                 view.findViewById<TextView>(R.id.tvStudentPersonalInfo).text =
                     "Ngày sinh: ${student.dateOfBirth.ifBlank { "Chưa cập nhật" }}\n\n" +
                     "Giới tính: ${student.gender.ifBlank { "Chưa cập nhật" }}\n\n" +
@@ -42,7 +43,7 @@ class StudentProfileFragment : Fragment() {
                     gradesResult.onSuccess { results ->
                         val average = results.map { it.averageScore }.takeIf { it.isNotEmpty() }?.average()
                         view.findViewById<TextView>(R.id.tvStudentAcademicInfo).text =
-                            "Lớp: ${student.classId}\n\n" +
+                            "Lớp: ${student.enrolledClassIds().joinToString(", ")}\n\n" +
                             "Trạng thái: ${if (student.status == "ACTIVE") "Đang học" else student.status}\n\n" +
                             "Số môn đã có điểm: ${results.size}\n\n" +
                             "Điểm trung bình: ${average?.let(::formatScore) ?: "Chưa có"}"

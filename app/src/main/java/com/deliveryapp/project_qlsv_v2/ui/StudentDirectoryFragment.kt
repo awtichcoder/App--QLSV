@@ -16,6 +16,7 @@ import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.adapter.InfoAdapter
 import com.deliveryapp.project_qlsv_v2.data.AppSession
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
+import com.deliveryapp.project_qlsv_v2.data.model.enrolledClassIds
 import com.deliveryapp.project_qlsv_v2.model.InfoItem
 import com.google.firebase.firestore.ListenerRegistration
 
@@ -54,7 +55,7 @@ class StudentDirectoryFragment : Fragment() {
                     InfoItem(
                         avatar = initials(student.fullName),
                         title = student.fullName,
-                        subtitle = "${student.studentCode} • Lớp ${student.classId}",
+                        subtitle = "${student.studentCode} • Lớp ${student.enrolledClassIds().joinToString(", ")}",
                         badge = student.status,
                         id = student.studentId
                     )

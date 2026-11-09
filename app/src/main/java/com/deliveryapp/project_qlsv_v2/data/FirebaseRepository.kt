@@ -11,12 +11,14 @@ import com.deliveryapp.project_qlsv_v2.data.model.TeachingAssignment
 import com.deliveryapp.project_qlsv_v2.data.model.UserProfile
 import com.deliveryapp.project_qlsv_v2.data.model.GradeRecord
 import com.deliveryapp.project_qlsv_v2.data.model.GradeScores
+import com.deliveryapp.project_qlsv_v2.data.model.enrolledClassIds
+import com.deliveryapp.project_qlsv_v2.data.model.isEnrolledIn
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.WriteBatch
 import com.google.android.gms.tasks.Tasks
 
 object FirebaseRepository {
@@ -262,7 +264,7 @@ object FirebaseRepository {
             callback(Result.failure(IllegalArgumentException("Chưa chọn lớp")))
             return
         }
-        val studentsTask = db.collection(STUDENTS).whereEqualTo("classId", classId).get()
+        val studentsTask = db.collection(STUDENTS).get()
         val assignmentsTask = db.collection(ASSIGNMENTS).whereEqualTo("classId", classId).get()
         val gradesTask = db.collection(GRADES).get()
         Tasks.whenAllComplete(studentsTask, assignmentsTask, gradesTask)
@@ -273,30 +275,53 @@ object FirebaseRepository {
                     return@addOnSuccessListener
                 }
 
-                val studentDocuments = studentsTask.result.documents
+                val studentDocuments = studentsTask.result.documents.mapNotNull { document ->
+                    document.toObject(Student::class.java)
+                        ?.takeIf { it.isEnrolledIn(classId) }
+                        ?.let { document to it }
+                }
                 val assignmentDocuments = assignmentsTask.result.documents
-                val studentIds = studentDocuments.map { it.id }.toSet()
                 val assignmentIds = assignmentDocuments.map { it.id }.toSet()
                 val gradeDocuments = gradesTask.result.documents.filter { document ->
-                    document.getString("studentId") in studentIds ||
-                        document.getString("assignmentId") in assignmentIds
+                    document.getString("assignmentId") in assignmentIds
                 }
-                val references = buildList {
-                    addAll(gradeDocuments.map { it.reference })
-                    addAll(assignmentDocuments.map { it.reference })
-                    addAll(studentDocuments.map { it.reference })
-                    add(db.collection(CLASSES).document(classId))
-                }.distinctBy { it.path }
-                deleteReferencesInBatches(references, callback)
+                val operations = mutableListOf<(WriteBatch) -> Unit>()
+                gradeDocuments.forEach { document ->
+                    operations += { batch -> batch.delete(document.reference) }
+                }
+                assignmentDocuments.forEach { document ->
+                    operations += { batch -> batch.delete(document.reference) }
+                }
+                studentDocuments.forEach { (document, student) ->
+                    val remainingClassIds = student.enrolledClassIds().filterNot { it == classId }
+                    if (remainingClassIds.isEmpty()) {
+                        operations += { batch -> batch.delete(document.reference) }
+                    } else {
+                        val primaryClassId = student.classId
+                            .takeIf { it.isNotBlank() && it != classId }
+                            ?: remainingClassIds.first()
+                        operations += { batch ->
+                            batch.update(
+                                document.reference,
+                                mapOf(
+                                    "classId" to primaryClassId,
+                                    "classIds" to remainingClassIds
+                                )
+                            )
+                        }
+                    }
+                }
+                operations += { batch -> batch.delete(db.collection(CLASSES).document(classId)) }
+                commitOperationsInBatches(operations, callback)
             }
             .addOnFailureListener { callback(Result.failure(it)) }
     }
 
-    private fun deleteReferencesInBatches(
-        references: List<DocumentReference>,
+    private fun commitOperationsInBatches(
+        operations: List<(WriteBatch) -> Unit>,
         callback: (Result<Unit>) -> Unit
     ) {
-        val chunks = references.chunked(450)
+        val chunks = operations.chunked(450)
 
         fun commitChunk(index: Int) {
             if (index >= chunks.size) {
@@ -304,7 +329,7 @@ object FirebaseRepository {
                 return
             }
             val batch = db.batch()
-            chunks[index].forEach(batch::delete)
+            chunks[index].forEach { operation -> operation(batch) }
             batch.commit()
                 .addOnSuccessListener { commitChunk(index + 1) }
                 .addOnFailureListener { callback(Result.failure(it)) }
@@ -358,10 +383,27 @@ object FirebaseRepository {
         val reference = db.collection(STUDENTS).document(id)
         reference.get().addOnSuccessListener { document ->
             if (document.exists()) {
-                callback(Result.failure(IllegalArgumentException("Mã sinh viên $id đã tồn tại")))
+                val existingStudent = document.toObject(Student::class.java)
+                if (existingStudent == null) {
+                    callback(Result.failure(IllegalStateException("Không đọc được sinh viên $id")))
+                    return@addOnSuccessListener
+                }
+                if (existingStudent.isEnrolledIn(student.classId)) {
+                    callback(Result.failure(IllegalArgumentException("Sinh viên $id đã có trong lớp ${student.classId}")))
+                    return@addOnSuccessListener
+                }
+                val classIds = (existingStudent.enrolledClassIds() + student.classId).distinct()
+                reference.update(
+                    mapOf(
+                        "classId" to existingStudent.classId.ifBlank { student.classId },
+                        "classIds" to classIds
+                    )
+                ).addOnSuccessListener { callback(Result.success(Unit)) }
+                    .addOnFailureListener { callback(Result.failure(it)) }
             } else {
                 student.studentId = id
                 student.studentCode = id
+                student.classIds = listOf(student.classId)
                 student.createdAt = System.currentTimeMillis()
                 reference.set(student)
                     .addOnSuccessListener { callback(Result.success(Unit)) }
@@ -440,6 +482,7 @@ object FirebaseRepository {
                 studentId = student.studentCode.trim().uppercase(),
                 studentCode = student.studentCode.trim().uppercase(),
                 fullName = student.fullName.trim(),
+                classIds = listOf(student.classId),
                 createdAt = System.currentTimeMillis()
             )
         }
@@ -477,14 +520,31 @@ object FirebaseRepository {
                 callback(Result.failure(failed.exception ?: IllegalStateException("Không thể kiểm tra dữ liệu")))
                 return@addOnSuccessListener
             }
-            val existing = completed.mapNotNull { it.result as? DocumentSnapshot }
-                .firstOrNull { it.exists() }
-            if (existing != null) {
-                callback(Result.failure(IllegalArgumentException("Mã ${existing.id} đã tồn tại trên hệ thống")))
-                return@addOnSuccessListener
-            }
+            val documents = checks.map { it.result }
             val batch = db.batch()
-            normalized.forEachIndexed { index, student -> batch.set(references[index], student) }
+            normalized.forEachIndexed { index, student ->
+                val document = documents[index]
+                if (document.exists()) {
+                    val existingStudent = document.toObject(Student::class.java)
+                    if (existingStudent == null) {
+                        callback(Result.failure(IllegalStateException("Không đọc được sinh viên ${document.id}")))
+                        return@addOnSuccessListener
+                    }
+                    if (existingStudent.isEnrolledIn(student.classId)) {
+                        callback(Result.failure(IllegalArgumentException("Sinh viên ${document.id} đã có trong lớp ${student.classId}")))
+                        return@addOnSuccessListener
+                    }
+                    batch.update(
+                        references[index],
+                        mapOf(
+                            "classId" to existingStudent.classId.ifBlank { student.classId },
+                            "classIds" to (existingStudent.enrolledClassIds() + student.classId).distinct()
+                        )
+                    )
+                } else {
+                    batch.set(references[index], student)
+                }
+            }
             batch.commit()
                 .addOnSuccessListener { callback(Result.success(normalized.size)) }
                 .addOnFailureListener { callback(Result.failure(it)) }
@@ -496,16 +556,18 @@ object FirebaseRepository {
         onChange: (List<Student>) -> Unit,
         onError: (Exception) -> Unit
     ): ListenerRegistration {
-        val query = if (classId.isNullOrBlank()) db.collection(STUDENTS)
-        else db.collection(STUDENTS).whereEqualTo("classId", classId)
-        return query.addSnapshotListener { snapshot, error ->
+        return db.collection(STUDENTS).addSnapshotListener { snapshot, error ->
             if (error != null) {
                 onError(error)
                 return@addSnapshotListener
             }
-            onChange(snapshot?.documents.orEmpty().mapNotNull { document ->
+            val students = snapshot?.documents.orEmpty().mapNotNull { document ->
                 document.toObject(Student::class.java)?.apply { studentId = document.id }
-            })
+            }
+            onChange(
+                if (classId.isNullOrBlank()) students
+                else students.filter { it.isEnrolledIn(classId) }
+            )
         }
     }
 
@@ -721,10 +783,11 @@ object FirebaseRepository {
     fun loadGradeCoverage(callback: (Result<Pair<Int, Int>>) -> Unit) {
         db.collection(STUDENTS).get().addOnSuccessListener { studentSnapshot ->
             db.collection(GRADES).get().addOnSuccessListener { gradeSnapshot ->
-                val gradedStudents = gradeSnapshot.documents.mapNotNull { document ->
+                val existingStudentIds = studentSnapshot.documents.map { it.id }.toSet()
+                val gradedStudentIds = gradeSnapshot.documents.mapNotNull { document ->
                     document.getString("studentId")
-                }.toSet().size
-                callback(Result.success(gradedStudents to studentSnapshot.size()))
+                }.toSet().intersect(existingStudentIds)
+                callback(Result.success(gradedStudentIds.size to existingStudentIds.size))
             }.addOnFailureListener { callback(Result.failure(it)) }
         }.addOnFailureListener { callback(Result.failure(it)) }
     }
