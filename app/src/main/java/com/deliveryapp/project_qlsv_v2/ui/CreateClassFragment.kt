@@ -15,6 +15,7 @@ import androidx.fragment.app.Fragment
 import com.deliveryapp.project_qlsv_v2.MainActivity
 import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
+import com.deliveryapp.project_qlsv_v2.data.AppSession
 import com.deliveryapp.project_qlsv_v2.data.model.SchoolClass
 import java.time.LocalDate
 import java.util.Locale
@@ -38,6 +39,11 @@ class CreateClassFragment : Fragment() {
         val cohortField = view.findViewById<EditText>(R.id.edtCohort)
         val semesterField = view.findViewById<EditText>(R.id.edtSemester)
         val departmentSpinner = view.findViewById<Spinner>(R.id.spinnerDepartment)
+        val dayField = view.findViewById<EditText>(R.id.edtClassDay)
+        val periodField = view.findViewById<EditText>(R.id.edtClassPeriod)
+        val roomField = view.findViewById<EditText>(R.id.edtClassRoom)
+        val startWeekField = view.findViewById<EditText>(R.id.edtClassStartWeek)
+        val endWeekField = view.findViewById<EditText>(R.id.edtClassEndWeek)
         val departments = resources.getStringArray(R.array.departments).toList()
         val isEditing = editingClassId.isNotBlank()
         val classToken = UUID.randomUUID().toString().take(4).uppercase(Locale.ROOT)
@@ -84,6 +90,13 @@ class CreateClassFragment : Fragment() {
                     semesterField.setText(schoolClass.semester)
                     val position = departments.indexOf(schoolClass.department).takeIf { it >= 0 } ?: 0
                     departmentSpinner.setSelection(position)
+                    dayField.setText(schoolClass.dayOfWeek)
+                    periodField.setText(schoolClass.studyPeriod)
+                    roomField.setText(schoolClass.room)
+                    startWeekField.setText(schoolClass.startWeek.toString())
+                    endWeekField.setText(schoolClass.endWeek.toString())
+                    AppSession.selectedSubjectId = schoolClass.subjectId
+                    AppSession.selectedSubjectName = schoolClass.subjectName
                     saveButton.isEnabled = true
                 }.onFailure {
                     toast(it.message ?: "Không tải được lớp")
@@ -98,36 +111,59 @@ class CreateClassFragment : Fragment() {
             val cohort = cohortField.text.toString().trim()
             val semester = semesterField.text.toString().trim()
             val department = departmentSpinner.selectedItem?.toString().orEmpty()
-            if (code.isBlank() || name.isBlank() || department.isBlank()) {
-                toast("Vui lòng nhập mã, tên lớp và chọn khoa/bộ môn")
+            val subjectId = AppSession.selectedSubjectId.orEmpty()
+            val startWeek = startWeekField.text.toString().toIntOrNull()
+            val endWeek = endWeekField.text.toString().toIntOrNull()
+            if (code.isBlank() || name.isBlank() || department.isBlank() || subjectId.isBlank()) {
+                toast("Vui lòng chọn Khoa → Môn học trước, sau đó nhập đủ thông tin lớp")
                 return@setOnClickListener
             }
-
-            val schoolClass = SchoolClass(
-                classId = editingClassId,
-                classCode = code,
-                className = name,
-                cohort = cohort,
-                semester = semester,
-                department = department
-            )
+            if (startWeek == null || endWeek == null || startWeek !in 1..53 || endWeek !in 1..53 || startWeek > endWeek) {
+                toast("Tuần học phải từ 1 đến 53 và tuần bắt đầu không được sau tuần kết thúc")
+                return@setOnClickListener
+            }
             saveButton.isEnabled = false
-            val callback: (Result<Unit>) -> Unit = { result ->
-                if (isAdded) {
-                    saveButton.isEnabled = true
-                    result.onSuccess {
-                        if (isEditing) {
-                            toast("Đã cập nhật lớp $code")
-                            parentFragmentManager.popBackStack()
-                        } else {
-                            toast("Đã tạo lớp $code")
-                            (requireActivity() as MainActivity).showFragment(AddStudentsFragment())
+            FirebaseRepository.loadSubject(subjectId) { subjectResult ->
+                if (!isAdded) return@loadSubject
+                subjectResult.onSuccess { subject ->
+                    val schoolClass = SchoolClass(
+                        classId = editingClassId,
+                        classCode = code,
+                        className = name,
+                        cohort = cohort,
+                        semester = semester,
+                        academicYear = semester.substringAfter("•", semester).trim(),
+                        facultyId = subject.facultyId,
+                        subjectId = subject.subjectId,
+                        subjectName = subject.subjectName,
+                        department = department,
+                        dayOfWeek = dayField.text.toString().trim(),
+                        studyPeriod = periodField.text.toString().trim(),
+                        room = roomField.text.toString().trim(),
+                        startWeek = startWeek,
+                        endWeek = endWeek
+                    )
+                    val callback: (Result<Unit>) -> Unit = { result ->
+                        if (isAdded) {
+                            saveButton.isEnabled = true
+                            result.onSuccess {
+                                if (isEditing) {
+                                    toast("Đã cập nhật lớp $code")
+                                    parentFragmentManager.popBackStack()
+                                } else {
+                                    toast("Đã tạo lớp $code")
+                                    (requireActivity() as MainActivity).showFragment(AddStudentsFragment())
+                                }
+                            }.onFailure { toast(it.message ?: "Không thể lưu lớp") }
                         }
-                    }.onFailure { toast(it.message ?: "Không thể lưu lớp") }
+                    }
+                    if (isEditing) FirebaseRepository.updateClass(schoolClass, callback)
+                    else FirebaseRepository.createClass(schoolClass, callback)
+                }.onFailure {
+                    saveButton.isEnabled = true
+                    toast(it.message ?: "Không tải được môn học")
                 }
             }
-            if (isEditing) FirebaseRepository.updateClass(schoolClass, callback)
-            else FirebaseRepository.createClass(schoolClass, callback)
         }
     }
 

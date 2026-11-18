@@ -16,6 +16,7 @@ import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.data.AppSession
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
 import com.deliveryapp.project_qlsv_v2.data.StudentDataValidator
+import com.deliveryapp.project_qlsv_v2.data.XlsxReader
 import com.deliveryapp.project_qlsv_v2.data.model.Student
 import java.text.Normalizer
 
@@ -23,6 +24,9 @@ class ImportStudentsFragment : Fragment() {
     private var parsedStudents: List<Student> = emptyList()
     private lateinit var resultView: TextView
     private lateinit var continueButton: Button
+    private var academicFacultyId: String = ""
+    private var academicMajor: String = ""
+    private var assignedTeacherUid: String = ""
 
     private val chooseCsv = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) readCsv(uri)
@@ -35,6 +39,14 @@ class ImportStudentsFragment : Fragment() {
         resultView = view.findViewById(R.id.tvImportResult)
         continueButton = view.findViewById(R.id.btnContinueAssign)
         AppSession.selectedClassId?.let { classId ->
+            FirebaseRepository.loadClass(classId) { result ->
+                if (!isAdded) return@loadClass
+                result.onSuccess { schoolClass ->
+                    academicFacultyId = schoolClass.facultyId
+                    academicMajor = schoolClass.department
+                    assignedTeacherUid = schoolClass.teacherUid
+                }
+            }
             FirebaseRepository.hasAssignmentForClass(classId) { result ->
                 if (!isAdded) return@hasAssignmentForClass
                 result.onSuccess { hasAssignment ->
@@ -48,7 +60,10 @@ class ImportStudentsFragment : Fragment() {
         }
         view.findViewById<View>(R.id.btnBack).setOnClickListener { parentFragmentManager.popBackStack() }
         view.findViewById<View>(R.id.btnChooseFile).setOnClickListener {
-            chooseCsv.launch(arrayOf("text/csv", "text/comma-separated-values", "text/plain"))
+            chooseCsv.launch(arrayOf(
+                "text/csv", "text/comma-separated-values", "text/plain",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            ))
         }
         continueButton.setOnClickListener {
             continueButton.isEnabled = false
@@ -86,18 +101,25 @@ class ImportStudentsFragment : Fragment() {
             return
         }
         val fileName = queryFileName(uri)
-        if (fileName.endsWith(".xlsx", true) || fileName.endsWith(".xls", true)) {
-            toast("Ứng dụng hiện hỗ trợ tệp CSV. Hãy lưu file Excel thành CSV UTF-8")
+        if (fileName.endsWith(".xls", true) && !fileName.endsWith(".xlsx", true)) {
+            toast("Định dạng .xls cũ chưa được hỗ trợ. Hãy lưu thành .xlsx hoặc CSV UTF-8")
             return
         }
         runCatching {
-            val lines = requireContext().contentResolver.openInputStream(uri)
-                ?.bufferedReader(Charsets.UTF_8)?.use { reader ->
-                    reader.readLines().filter { it.isNotBlank() }
-                } ?: error("Không thể đọc tệp")
-            require(lines.size >= 2) { "Tệp phải có dòng tiêu đề và ít nhất một sinh viên" }
-            val delimiter = if (lines.first().count { it == ';' } > lines.first().count { it == ',' }) ';' else ','
-            val headers = parseCsvLine(lines.first(), delimiter).map(::normalizeHeader)
+            val rows = if (fileName.endsWith(".xlsx", true)) {
+                requireContext().contentResolver.openInputStream(uri)?.use(XlsxReader::read)
+                    ?: error("Không thể đọc tệp Excel")
+            } else {
+                val lines = requireContext().contentResolver.openInputStream(uri)
+                    ?.bufferedReader(Charsets.UTF_8)?.use { reader ->
+                        reader.readLines().filter { it.isNotBlank() }
+                    } ?: error("Không thể đọc tệp")
+                val delimiter = if (lines.firstOrNull().orEmpty().count { it == ';' } >
+                    lines.firstOrNull().orEmpty().count { it == ',' }) ';' else ','
+                lines.map { parseCsvLine(it, delimiter) }
+            }
+            require(rows.size >= 2) { "Tệp phải có dòng tiêu đề và ít nhất một sinh viên" }
+            val headers = rows.first().map(::normalizeHeader)
             val codeIndex = findHeader(headers, "masinhvien", "masv", "studentcode")
             val nameIndex = findHeader(headers, "hoten", "tensinhvien", "fullname")
             require(codeIndex >= 0 && nameIndex >= 0) {
@@ -108,8 +130,7 @@ class ImportStudentsFragment : Fragment() {
             val emailIndex = findHeader(headers, "email")
             val phoneIndex = findHeader(headers, "sodienthoai", "sdt", "phone")
             val addressIndex = findHeader(headers, "diachi", "address")
-            lines.drop(1).mapIndexedNotNull { rowIndex, line ->
-                val cells = parseCsvLine(line, delimiter)
+            rows.drop(1).mapIndexedNotNull { rowIndex, cells ->
                 val code = cells.valueAt(codeIndex).trim()
                 val name = cells.valueAt(nameIndex).trim()
                 if (code.isBlank() && name.isBlank()) null
@@ -134,7 +155,10 @@ class ImportStudentsFragment : Fragment() {
                         email = cells.valueAt(emailIndex).trim(),
                         phone = cells.valueAt(phoneIndex).trim(),
                         address = cells.valueAt(addressIndex).trim(),
-                        classId = classId
+                        facultyId = academicFacultyId,
+                        major = academicMajor,
+                        classId = classId,
+                        teacherUids = listOf(assignedTeacherUid).filter(String::isNotBlank)
                     )
                 }
             }
@@ -150,7 +174,7 @@ class ImportStudentsFragment : Fragment() {
             resultView.setBackgroundResource(R.drawable.bg_card)
             resultView.setTextColor(requireContext().getColor(R.color.text_secondary))
             resultView.text = "Không thể đọc $fileName\n${it.message}"
-            toast(it.message ?: "Tệp CSV không hợp lệ")
+            toast(it.message ?: "Tệp danh sách không hợp lệ")
         }
     }
 

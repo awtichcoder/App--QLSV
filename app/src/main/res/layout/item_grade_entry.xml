@@ -2,103 +2,119 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="88dp"
+    android:layout_height="wrap_content"
     android:layout_marginTop="5dp"
     android:layout_marginBottom="5dp"
     android:background="@drawable/bg_card"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
+    android:minHeight="126dp"
+    android:orientation="vertical"
     android:padding="10dp">
 
-    <TextView
-        android:id="@+id/tvAvatar"
-        android:layout_width="38dp"
-        android:layout_height="38dp"
-        android:background="@drawable/bg_circle_teal"
-        android:gravity="center"
-        android:textColor="@color/teal_600"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        tools:text="NA" />
-
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:layout_marginEnd="6dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/tvStudentName"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:maxLines="2"
-            android:textColor="@color/text_primary"
+            android:id="@+id/tvAvatar"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_circle_teal"
+            android:gravity="center"
+            android:textColor="@color/teal_600"
             android:textSize="12sp"
             android:textStyle="bold"
-            tools:text="Nguyễn Minh Anh" />
+            tools:text="NA" />
 
-        <TextView
-            android:id="@+id/tvStudentCode"
-            android:layout_width="match_parent"
+        <LinearLayout
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:textColor="@color/text_secondary"
-            android:textSize="10sp"
-            tools:text="SV220145 • TB 8.3" />
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/tvStudentName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_primary"
+                android:textSize="13sp"
+                android:textStyle="bold"
+                tools:text="Nguyễn Minh Anh" />
+
+            <TextView
+                android:id="@+id/tvStudentCode"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_secondary"
+                android:textSize="11sp"
+                tools:text="SV220145 • TB 8.3" />
+        </LinearLayout>
     </LinearLayout>
 
-    <EditText
-        android:id="@+id/edtProcessScore"
-        android:layout_width="48dp"
-        android:layout_height="44dp"
-        android:background="@drawable/bg_input"
-        android:gravity="center"
-        android:hint="--"
-        android:inputType="numberDecimal"
-        android:maxLength="4"
-        android:padding="0dp"
-        android:textColor="@color/black"
-        android:textColorHint="@color/text_secondary"
-        android:textSize="13sp"
-        android:textStyle="bold"
-        tools:text="8.0" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
 
-    <EditText
-        android:id="@+id/edtMidtermScore"
-        android:layout_width="48dp"
-        android:layout_height="44dp"
-        android:layout_marginStart="4dp"
-        android:background="@drawable/bg_input"
-        android:gravity="center"
-        android:hint="--"
-        android:inputType="numberDecimal"
-        android:maxLength="4"
-        android:padding="0dp"
-        android:textColor="@color/black"
-        android:textColorHint="@color/text_secondary"
-        android:textSize="13sp"
-        android:textStyle="bold"
-        tools:text="7.5" />
+        <EditText
+            android:id="@+id/edtProcessScore"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_input"
+            android:gravity="center"
+            android:hint="QT"
+            android:inputType="numberDecimal"
+            android:maxLength="4"
+            android:padding="0dp"
+            android:textColor="@color/black"
+            android:textColorHint="@color/text_secondary"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            tools:text="8.0" />
 
-    <EditText
-        android:id="@+id/edtFinalScore"
-        android:layout_width="48dp"
-        android:layout_height="44dp"
-        android:layout_marginStart="4dp"
-        android:background="@drawable/bg_input"
-        android:gravity="center"
-        android:hint="--"
-        android:inputType="numberDecimal"
-        android:maxLength="4"
-        android:padding="0dp"
-        android:textColor="@color/black"
-        android:textColorHint="@color/text_secondary"
-        android:textSize="13sp"
-        android:textStyle="bold"
-        tools:text="9.0" />
+        <EditText
+            android:id="@+id/edtMidtermScore"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_input"
+            android:gravity="center"
+            android:hint="GK"
+            android:inputType="numberDecimal"
+            android:maxLength="4"
+            android:padding="0dp"
+            android:textColor="@color/black"
+            android:textColorHint="@color/text_secondary"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            tools:text="7.5" />
+
+        <EditText
+            android:id="@+id/edtFinalScore"
+            android:layout_width="0dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_input"
+            android:gravity="center"
+            android:hint="CK"
+            android:inputType="numberDecimal"
+            android:maxLength="4"
+            android:padding="0dp"
+            android:textColor="@color/black"
+            android:textColorHint="@color/text_secondary"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            tools:text="9.0" />
+    </LinearLayout>
 </LinearLayout>

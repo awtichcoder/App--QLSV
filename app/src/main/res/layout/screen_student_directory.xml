@@ -61,6 +61,33 @@
         android:textColor="@color/black"
         android:textColorHint="@color/text_secondary" />
 
+    <Spinner
+        android:id="@+id/spinnerStudentGroupFilter"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_input"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp" />
+
+    <Spinner
+        android:id="@+id/spinnerStudentScoreFilter"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_input"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp" />
+
+    <Button
+        android:id="@+id/btnExportStudents"
+        style="@style/Widget.ProjectQLSVV2.Button.Secondary"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        android:text="Xuất danh sách Excel"
+        android:textStyle="bold" />
+
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvStudentDirectory"
         android:layout_width="match_parent"

@@ -60,7 +60,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="Chọn danh sách sinh viên CSV"
+                android:text="Chọn danh sách Excel (.xlsx) hoặc CSV"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -110,7 +110,7 @@
             android:background="@drawable/bg_card"
             android:gravity="center_vertical"
             android:padding="15dp"
-            android:text="Chưa chọn tệp CSV"
+            android:text="Chưa chọn tệp Excel hoặc CSV"
             android:textColor="@color/text_secondary"
             android:textSize="13sp"
             android:textStyle="bold" />

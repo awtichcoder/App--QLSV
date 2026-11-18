@@ -11,6 +11,7 @@ import androidx.fragment.app.Fragment
 import com.deliveryapp.project_qlsv_v2.MainActivity
 import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
+import com.deliveryapp.project_qlsv_v2.data.AppSession
 import com.deliveryapp.project_qlsv_v2.data.model.AccountStatus
 import com.deliveryapp.project_qlsv_v2.data.model.Roles
 
@@ -50,6 +51,15 @@ class LoginFragment : Fragment() {
                             val destination = when (profile.role) {
                                 Roles.ADMIN -> AdminDashboardFragment()
                                 Roles.TEACHER -> GradebookFragment()
+                                Roles.STUDENT -> {
+                                    if (profile.studentId.isBlank()) {
+                                        FirebaseRepository.signOut()
+                                        toast("Tài khoản sinh viên chưa liên kết hồ sơ")
+                                        return@onSuccess
+                                    }
+                                    AppSession.selectedStudentId = profile.studentId
+                                    StudentDashboardFragment()
+                                }
                                 else -> {
                                     FirebaseRepository.signOut()
                                     toast("Vai trò tài khoản không hợp lệ")

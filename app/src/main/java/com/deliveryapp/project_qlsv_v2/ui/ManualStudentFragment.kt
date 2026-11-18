@@ -26,6 +26,9 @@ class ManualStudentFragment : Fragment() {
     private val editingStudentId: String
         get() = arguments?.getString(ARG_STUDENT_ID).orEmpty()
     private var editingClassId: String = ""
+    private var academicFacultyId: String = ""
+    private var academicMajor: String = ""
+    private var assignedTeacherUid: String = ""
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         inflater.inflate(R.layout.screen_manual_student, container, false)
@@ -39,6 +42,8 @@ class ManualStudentFragment : Fragment() {
         val birthDateField = view.findViewById<EditText>(R.id.edtStudentBirthDate)
         val genderSpinner = view.findViewById<Spinner>(R.id.spinnerStudentGender)
         val emailField = view.findViewById<EditText>(R.id.edtStudentEmail)
+        emailField.isEnabled = false
+        emailField.hint = "Hệ thống tự sinh khi lưu sinh viên"
         val phoneField = view.findViewById<EditText>(R.id.edtStudentPhone)
         val addressField = view.findViewById<EditText>(R.id.edtStudentAddress)
         val genders = resources.getStringArray(R.array.student_genders).toList()
@@ -65,6 +70,8 @@ class ManualStudentFragment : Fragment() {
                 if (!isAdded) return@loadStudent
                 result.onSuccess { student ->
                     editingClassId = student.classId
+                    academicFacultyId = student.facultyId
+                    academicMajor = student.major
                     codeField.setText(student.studentCode)
                     nameField.setText(student.fullName)
                     birthDateField.setText(student.dateOfBirth)
@@ -81,6 +88,14 @@ class ManualStudentFragment : Fragment() {
             }
         } else {
             AppSession.selectedClassId?.let { classId ->
+                FirebaseRepository.loadClass(classId) { result ->
+                    if (!isAdded) return@loadClass
+                    result.onSuccess { schoolClass ->
+                        academicFacultyId = schoolClass.facultyId
+                        academicMajor = schoolClass.department
+                        assignedTeacherUid = schoolClass.teacherUid
+                    }
+                }
                 FirebaseRepository.hasAssignmentForClass(classId) { result ->
                     if (!isAdded) return@hasAssignmentForClass
                     result.onSuccess { hasAssignment ->
@@ -134,7 +149,10 @@ class ManualStudentFragment : Fragment() {
             email = emailField.text.toString().trim(),
             phone = phoneField.text.toString().trim(),
             address = addressField.text.toString().trim(),
-            classId = classId
+            facultyId = academicFacultyId,
+            major = academicMajor,
+            classId = classId,
+            teacherUids = listOf(assignedTeacherUid).filter(String::isNotBlank)
         )
         val callback: (Result<Unit>) -> Unit = { result ->
             if (isAdded) {

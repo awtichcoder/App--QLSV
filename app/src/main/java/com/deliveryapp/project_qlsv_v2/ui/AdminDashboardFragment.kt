@@ -48,7 +48,8 @@ class AdminDashboardFragment : Fragment() {
         FirebaseRepository.loadGradeCoverage { result ->
             if (!isAdded) return@loadGradeCoverage
             result.onSuccess { (gradedCount, totalCount) ->
-                val percent = if (totalCount == 0) 0 else gradedCount * 100 / totalCount
+                val percent = if (totalCount == 0) 0
+                else (gradedCount * 100 / totalCount).coerceIn(0, 100)
                 view.findViewById<TextView>(R.id.tvDataProgress).text = "$percent%"
                 view.findViewById<ProgressBar>(R.id.progressData).progress = percent
                 view.findViewById<TextView>(R.id.tvDataProgressDetail).text =
@@ -83,6 +84,9 @@ class AdminDashboardFragment : Fragment() {
         }
         view.findViewById<View>(R.id.btnStatistics).setOnClickListener {
             activity.showFragment(StatisticsFragment())
+        }
+        view.findViewById<View>(R.id.btnManageGrades).setOnClickListener {
+            activity.showFragment(GradebookFragment.newInstance(adminMode = true))
         }
         view.findViewById<View>(R.id.btnLogout).setOnClickListener {
             FirebaseRepository.signOut()

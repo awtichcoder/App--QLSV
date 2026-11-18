@@ -1,12 +1,15 @@
 package com.deliveryapp.project_qlsv_v2.data
 
 import com.deliveryapp.project_qlsv_v2.data.model.AccountStatus
+import com.deliveryapp.project_qlsv_v2.data.model.Faculty
+import com.deliveryapp.project_qlsv_v2.data.model.ProvisionedAccount
 import com.deliveryapp.project_qlsv_v2.data.model.Roles
 import com.deliveryapp.project_qlsv_v2.data.model.SchoolClass
 import com.deliveryapp.project_qlsv_v2.data.model.Student
 import com.deliveryapp.project_qlsv_v2.data.model.StudentResult
 import com.deliveryapp.project_qlsv_v2.data.model.Subject
 import com.deliveryapp.project_qlsv_v2.data.model.StatisticsSummary
+import com.deliveryapp.project_qlsv_v2.data.model.StatisticsFilterOption
 import com.deliveryapp.project_qlsv_v2.data.model.TeachingAssignment
 import com.deliveryapp.project_qlsv_v2.data.model.UserProfile
 import com.deliveryapp.project_qlsv_v2.data.model.GradeRecord
@@ -14,25 +17,39 @@ import com.deliveryapp.project_qlsv_v2.data.model.GradeScores
 import com.deliveryapp.project_qlsv_v2.data.model.enrolledClassIds
 import com.deliveryapp.project_qlsv_v2.data.model.isEnrolledIn
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.EmailAuthProvider
+import com.google.firebase.FirebaseApp
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.WriteBatch
 import com.google.android.gms.tasks.Tasks
+import java.security.SecureRandom
+import java.text.Normalizer
+import java.util.Locale
 
 object FirebaseRepository {
     const val DEFAULT_ADMIN_EMAIL = "admin@qlsv.edu.vn"
+    private const val PROVISIONING_APP = "student-account-provisioning"
 
     private const val USERS = "users"
+    private const val FACULTIES = "faculties"
     private const val CLASSES = "classes"
     private const val STUDENTS = "students"
     private const val SUBJECTS = "subjects"
     private const val ASSIGNMENTS = "teachingAssignments"
     private const val GRADES = "grades"
+    private const val PROVISIONED_ACCOUNTS = "provisionedAccounts"
 
     private val auth: FirebaseAuth by lazy { FirebaseAuth.getInstance() }
     private val db: FirebaseFirestore by lazy { FirebaseFirestore.getInstance() }
+    private val random = SecureRandom()
+
+    // Firebase Auth guarantees that every UID is unique. Deriving the teacher code from the
+    // complete UID therefore avoids collisions without exposing or querying other user records.
+    private fun teacherCodeForUid(uid: String): String =
+        "GV-${uid.filter(Char::isLetterOrDigit).uppercase(Locale.ROOT)}"
 
     fun signOut() {
         auth.signOut()
@@ -66,8 +83,7 @@ object FirebaseRepository {
                 val profile = document.toObject(UserProfile::class.java)
                 if (profile != null) {
                     profile.uid = uid
-                    AppSession.currentUser = profile
-                    callback(Result.success(profile))
+                    finishLogin(profile, callback)
                 } else if (authenticatedEmail.equals(DEFAULT_ADMIN_EMAIL, true)) {
                     createAdminProfile(uid, authenticatedEmail, callback)
                 } else {
@@ -93,10 +109,20 @@ object FirebaseRepository {
         )
         db.collection(USERS).document(uid).set(profile)
             .addOnSuccessListener {
-                AppSession.currentUser = profile
-                callback(Result.success(profile))
+                finishLogin(profile, callback)
             }
             .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    private fun finishLogin(profile: UserProfile, callback: (Result<UserProfile>) -> Unit) {
+        AppSession.currentUser = profile
+        if (profile.role == Roles.ADMIN && profile.status == AccountStatus.APPROVED) {
+            // Best-effort migration for records created before teacherUids was introduced.
+            // Login remains available even if the network drops during this maintenance step.
+            refreshStudentTeacherAccess { callback(Result.success(profile)) }
+        } else {
+            callback(Result.success(profile))
+        }
     }
 
     fun registerTeacher(
@@ -104,6 +130,8 @@ object FirebaseRepository {
         email: String,
         phone: String,
         password: String,
+        facultyId: String,
+        facultyName: String,
         callback: (Result<Unit>) -> Unit
     ) {
         auth.createUserWithEmailAndPassword(email.trim(), password)
@@ -116,7 +144,9 @@ object FirebaseRepository {
                     phoneNumber = phone.trim(),
                     role = Roles.TEACHER,
                     status = AccountStatus.PENDING,
-                    teacherCode = "GV${System.currentTimeMillis().toString().takeLast(5)}",
+                    teacherCode = teacherCodeForUid(uid),
+                    facultyId = facultyId,
+                    department = facultyName,
                     createdAt = System.currentTimeMillis()
                 )
                 db.collection(USERS).document(uid).set(profile)
@@ -140,6 +170,57 @@ object FirebaseRepository {
             .addOnFailureListener { callback(Result.failure(it)) }
     }
 
+    fun changeCurrentPassword(
+        oldPassword: String,
+        newPassword: String,
+        callback: (Result<Unit>) -> Unit
+    ) {
+        val user = auth.currentUser
+        val email = user?.email
+        if (user == null || email.isNullOrBlank()) {
+            callback(Result.failure(IllegalStateException("Phiên đăng nhập không hợp lệ")))
+            return
+        }
+        if (newPassword.length < 6) {
+            callback(Result.failure(IllegalArgumentException("Mật khẩu mới phải có ít nhất 6 ký tự")))
+            return
+        }
+        user.reauthenticate(EmailAuthProvider.getCredential(email, oldPassword))
+            .addOnSuccessListener {
+                user.updatePassword(newPassword)
+                    .addOnSuccessListener { callback(Result.success(Unit)) }
+                    .addOnFailureListener { callback(Result.failure(it)) }
+            }.addOnFailureListener { callback(Result.failure(IllegalArgumentException("Mật khẩu hiện tại không đúng", it))) }
+    }
+
+    fun updateCurrentStudentContact(phone: String, address: String, callback: (Result<Unit>) -> Unit) {
+        val studentId = AppSession.selectedStudentId.orEmpty()
+        if (studentId.isBlank()) {
+            callback(Result.failure(IllegalStateException("Không tìm thấy hồ sơ sinh viên")))
+            return
+        }
+        db.collection(STUDENTS).document(studentId)
+            .update(mapOf("phone" to phone.trim(), "address" to address.trim()))
+            .addOnSuccessListener { callback(Result.success(Unit)) }
+            .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun updateCurrentUserProfile(fullName: String, phone: String, callback: (Result<Unit>) -> Unit) {
+        val uid = auth.currentUser?.uid.orEmpty()
+        if (uid.isBlank() || fullName.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Họ tên không được để trống")))
+            return
+        }
+        db.collection(USERS).document(uid)
+            .update(mapOf("fullName" to fullName.trim(), "phoneNumber" to phone.trim()))
+            .addOnSuccessListener {
+                AppSession.currentUser = AppSession.currentUser?.copy(
+                    fullName = fullName.trim(), phoneNumber = phone.trim()
+                )
+                callback(Result.success(Unit))
+            }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
     fun observePendingUsers(
         onChange: (List<UserProfile>) -> Unit,
         onError: (Exception) -> Unit
@@ -155,11 +236,147 @@ object FirebaseRepository {
             })
         }
 
+    fun observeAllUsers(
+        onChange: (List<UserProfile>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration = db.collection(USERS).addSnapshotListener { snapshot, error ->
+        if (error != null) {
+            onError(error)
+            return@addSnapshotListener
+        }
+        onChange(snapshot?.documents.orEmpty().mapNotNull { document ->
+            document.toObject(UserProfile::class.java)?.apply { uid = document.id }
+        }.sortedWith(compareBy<UserProfile> { it.role }.thenBy { it.fullName }))
+    }
+
+    fun observeProvisionedAccounts(
+        onChange: (List<ProvisionedAccount>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration = db.collection(PROVISIONED_ACCOUNTS)
+        .addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                onError(error)
+                return@addSnapshotListener
+            }
+            onChange(snapshot?.documents.orEmpty().mapNotNull { document ->
+                document.toObject(ProvisionedAccount::class.java)?.apply { accountId = document.id }
+            }.sortedByDescending { it.createdAt })
+        }
+
     fun approveUser(uid: String, callback: (Result<Unit>) -> Unit) {
         db.collection(USERS).document(uid)
             .update("status", AccountStatus.APPROVED)
             .addOnSuccessListener { callback(Result.success(Unit)) }
             .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun setUserStatus(uid: String, status: String, callback: (Result<Unit>) -> Unit) {
+        if (status !in setOf(AccountStatus.PENDING, AccountStatus.APPROVED, AccountStatus.LOCKED)) {
+            callback(Result.failure(IllegalArgumentException("Trạng thái tài khoản không hợp lệ")))
+            return
+        }
+        db.collection(USERS).document(uid).update("status", status)
+            .addOnSuccessListener { callback(Result.success(Unit)) }
+            .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun deleteUserProfile(uid: String, callback: (Result<Unit>) -> Unit) {
+        if (uid == auth.currentUser?.uid) {
+            callback(Result.failure(IllegalArgumentException("Không thể xóa tài khoản đang đăng nhập")))
+            return
+        }
+        db.collection(ASSIGNMENTS).whereEqualTo("teacherUid", uid).limit(1).get()
+            .addOnSuccessListener { assignments ->
+                if (!assignments.isEmpty) {
+                    callback(Result.failure(IllegalStateException(
+                        "Giảng viên đang được phân công lớp. Hãy chuyển hoặc xóa phân công trước khi xóa tài khoản"
+                    )))
+                    return@addOnSuccessListener
+                }
+                val batch = db.batch()
+                batch.delete(db.collection(USERS).document(uid))
+                batch.delete(db.collection(PROVISIONED_ACCOUNTS).document(uid))
+                batch.commit().addOnSuccessListener { callback(Result.success(Unit)) }
+                    .addOnFailureListener { callback(Result.failure(it)) }
+            }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun updateUserByAdmin(profile: UserProfile, callback: (Result<Unit>) -> Unit) {
+        if (profile.uid.isBlank() || profile.fullName.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Họ tên không được để trống")))
+            return
+        }
+        db.collection(USERS).document(profile.uid).update(
+            mapOf(
+                "fullName" to profile.fullName.trim(),
+                "phoneNumber" to profile.phoneNumber.trim(),
+                "facultyId" to profile.facultyId.trim(),
+                "department" to profile.department.trim()
+            )
+        ).addOnSuccessListener { callback(Result.success(Unit)) }
+            .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun createTeacherByAdmin(
+        fullName: String,
+        email: String,
+        phone: String,
+        password: String,
+        facultyId: String,
+        department: String,
+        callback: (Result<Unit>) -> Unit
+    ) {
+        if (fullName.isBlank() || facultyId.isBlank() || !android.util.Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches() || password.length < 6) {
+            callback(Result.failure(IllegalArgumentException("Hãy nhập họ tên, chọn khoa, email hợp lệ và mật khẩu từ 6 ký tự")))
+            return
+        }
+        val context = auth.app.applicationContext
+        val secondaryApp = FirebaseApp.getApps(context).firstOrNull { it.name == PROVISIONING_APP }
+            ?: FirebaseApp.initializeApp(context, auth.app.options, PROVISIONING_APP)
+        val secondaryAuth = FirebaseAuth.getInstance(secondaryApp)
+        secondaryAuth.createUserWithEmailAndPassword(email.trim(), password)
+            .addOnSuccessListener { result ->
+                val uid = result.user?.uid.orEmpty()
+                val profile = UserProfile(
+                    uid = uid,
+                    fullName = fullName.trim(),
+                    email = email.trim(),
+                    phoneNumber = phone.trim(),
+                    role = Roles.TEACHER,
+                    status = AccountStatus.APPROVED,
+                    teacherCode = teacherCodeForUid(uid),
+                    facultyId = facultyId.trim(),
+                    department = department.trim(),
+                    createdAt = System.currentTimeMillis()
+                )
+                db.collection(USERS).document(uid).set(profile)
+                    .addOnSuccessListener {
+                        secondaryAuth.signOut()
+                        callback(Result.success(Unit))
+                    }.addOnFailureListener { error ->
+                        result.user?.delete()?.addOnCompleteListener {
+                            secondaryAuth.signOut()
+                            callback(Result.failure(error))
+                        }
+                    }
+            }.addOnFailureListener {
+                secondaryAuth.signOut()
+                callback(Result.failure(it))
+            }
+    }
+
+    fun observeStudentAverageScores(
+        onChange: (Map<String, Double>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration = db.collection(GRADES).addSnapshotListener { snapshot, error ->
+        if (error != null) {
+            onError(error)
+            return@addSnapshotListener
+        }
+        val averages = snapshot?.documents.orEmpty().mapNotNull {
+            it.toObject(GradeRecord::class.java)
+        }.groupBy { it.studentId }.mapValues { (_, grades) -> grades.map { it.averageScore }.average() }
+        onChange(averages)
     }
 
     fun observeApprovedTeachers(
@@ -178,12 +395,113 @@ object FirebaseRepository {
             }.sortedBy { it.fullName })
         }
 
+    fun observeFaculties(
+        onChange: (List<Faculty>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration = db.collection(FACULTIES).addSnapshotListener { snapshot, error ->
+        if (error != null) {
+            onError(error)
+            return@addSnapshotListener
+        }
+        onChange(snapshot?.documents.orEmpty().mapNotNull { document ->
+            document.toObject(Faculty::class.java)?.apply { facultyId = document.id }
+        }.sortedBy { it.facultyCode })
+    }
+
+    fun saveFaculty(faculty: Faculty, callback: (Result<Unit>) -> Unit) {
+        val id = faculty.facultyCode.trim().uppercase()
+        if (id.isBlank() || faculty.facultyName.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Khoa phải có mã và tên")))
+            return
+        }
+        val value = faculty.copy(
+            facultyId = id,
+            facultyCode = id,
+            facultyName = faculty.facultyName.trim(),
+            createdAt = faculty.createdAt.takeIf { it > 0 } ?: System.currentTimeMillis()
+        )
+        db.collection(FACULTIES).document(id).set(value, SetOptions.merge())
+            .addOnSuccessListener { callback(Result.success(Unit)) }
+            .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun deleteFaculty(facultyId: String, callback: (Result<Unit>) -> Unit) {
+        db.collection(SUBJECTS).whereEqualTo("facultyId", facultyId).limit(1).get()
+            .addOnSuccessListener { subjects ->
+                if (!subjects.isEmpty) {
+                    callback(Result.failure(IllegalStateException("Không thể xóa khoa đang có môn học")))
+                } else {
+                    db.collection(FACULTIES).document(facultyId).delete()
+                        .addOnSuccessListener { callback(Result.success(Unit)) }
+                        .addOnFailureListener { callback(Result.failure(it)) }
+                }
+            }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun saveSubject(subject: Subject, callback: (Result<Unit>) -> Unit) {
+        val id = subject.subjectCode.trim().uppercase()
+        val weightTotal = subject.processWeight + subject.midtermWeight + subject.finalWeight
+        if (id.isBlank() || subject.subjectName.isBlank() || subject.facultyId.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Môn học phải có mã, tên và khoa")))
+            return
+        }
+        if (subject.credits <= 0 || weightTotal != 100) {
+            callback(Result.failure(IllegalArgumentException("Số tín chỉ phải lớn hơn 0 và tổng trọng số phải bằng 100%")))
+            return
+        }
+        db.collection(SUBJECTS).document(id).set(
+            subject.copy(subjectId = id, subjectCode = id, subjectName = subject.subjectName.trim()),
+            SetOptions.merge()
+        ).addOnSuccessListener { callback(Result.success(Unit)) }
+            .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun deleteSubject(subjectId: String, callback: (Result<Unit>) -> Unit) {
+        db.collection(CLASSES).whereEqualTo("subjectId", subjectId).limit(1).get()
+            .addOnSuccessListener { classes ->
+                if (!classes.isEmpty) {
+                    callback(Result.failure(IllegalStateException("Không thể xóa môn đang có lớp học phần")))
+                } else {
+                    db.collection(SUBJECTS).document(subjectId).delete()
+                        .addOnSuccessListener { callback(Result.success(Unit)) }
+                        .addOnFailureListener { callback(Result.failure(it)) }
+                }
+            }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
     fun createClass(schoolClass: SchoolClass, callback: (Result<Unit>) -> Unit) {
         val id = schoolClass.classCode.trim().uppercase()
+        if (id.isBlank() || schoolClass.subjectId.isBlank() || schoolClass.dayOfWeek.isBlank() ||
+            schoolClass.studyPeriod.isBlank() || schoolClass.room.isBlank()
+        ) {
+            callback(Result.failure(IllegalArgumentException("Lớp học phần phải có môn, thứ/ca học và phòng học")))
+            return
+        }
+        if (schoolClass.startWeek !in 1..53 || schoolClass.endWeek !in 1..53 ||
+            schoolClass.startWeek > schoolClass.endWeek
+        ) {
+            callback(Result.failure(IllegalArgumentException("Tuần học phải từ 1 đến 53 và tuần bắt đầu không được sau tuần kết thúc")))
+            return
+        }
         val reference = db.collection(CLASSES).document(id)
-        reference.get().addOnSuccessListener { document ->
+        val classTask = reference.get()
+        val scheduleTask = db.collection(CLASSES).get()
+        Tasks.whenAllComplete(classTask, scheduleTask).addOnSuccessListener {
+            val document = classTask.result
             if (document.exists()) {
                 callback(Result.failure(IllegalArgumentException("Mã lớp $id đã tồn tại")))
+            } else if (scheduleTask.result.documents.any { existing ->
+                    existing.getString("dayOfWeek") == schoolClass.dayOfWeek &&
+                        existing.getString("studyPeriod") == schoolClass.studyPeriod &&
+                        existing.getString("room")?.equals(schoolClass.room, true) == true &&
+                        AcademicCalculator.weekRangesOverlap(
+                            (existing.getLong("startWeek") ?: 1L).toInt(),
+                            (existing.getLong("endWeek") ?: 20L).toInt(),
+                            schoolClass.startWeek,
+                            schoolClass.endWeek
+                        )
+                }) {
+                callback(Result.failure(IllegalArgumentException("Phòng ${schoolClass.room} đã có lớp vào ${schoolClass.dayOfWeek} ${schoolClass.studyPeriod}")))
             } else {
                 schoolClass.classId = id
                 schoolClass.classCode = id
@@ -218,8 +536,16 @@ object FirebaseRepository {
 
     fun updateClass(schoolClass: SchoolClass, callback: (Result<Unit>) -> Unit) {
         val id = schoolClass.classId.ifBlank { schoolClass.classCode }.trim().uppercase()
-        if (id.isBlank() || schoolClass.className.isBlank() || schoolClass.department.isBlank()) {
-            callback(Result.failure(IllegalArgumentException("Lớp phải có mã, tên và khoa/bộ môn")))
+        if (id.isBlank() || schoolClass.className.isBlank() || schoolClass.department.isBlank() ||
+            schoolClass.dayOfWeek.isBlank() || schoolClass.studyPeriod.isBlank() || schoolClass.room.isBlank()
+        ) {
+            callback(Result.failure(IllegalArgumentException("Lớp phải có mã, tên, khoa/bộ môn và lịch học")))
+            return
+        }
+        if (schoolClass.startWeek !in 1..53 || schoolClass.endWeek !in 1..53 ||
+            schoolClass.startWeek > schoolClass.endWeek
+        ) {
+            callback(Result.failure(IllegalArgumentException("Tuần học phải từ 1 đến 53 và tuần bắt đầu không được sau tuần kết thúc")))
             return
         }
         db.collection(CLASSES).document(id).get()
@@ -228,33 +554,71 @@ object FirebaseRepository {
                     callback(Result.failure(IllegalStateException("Không tìm thấy lớp $id")))
                     return@addOnSuccessListener
                 }
-                db.collection(ASSIGNMENTS).whereEqualTo("classId", id).get()
-                    .addOnSuccessListener { assignments ->
-                        val batch = db.batch()
+                val assignmentsTask = db.collection(ASSIGNMENTS).whereEqualTo("classId", id).get()
+                val classesTask = db.collection(CLASSES).get()
+                Tasks.whenAllComplete(assignmentsTask, classesTask).addOnSuccessListener { completed ->
+                    val failed = completed.firstOrNull { !it.isSuccessful }
+                    if (failed != null) {
+                        callback(Result.failure(failed.exception ?: IllegalStateException("Không kiểm tra được lịch học")))
+                        return@addOnSuccessListener
+                    }
+                    val teacherUid = document.getString("teacherUid").orEmpty()
+                    fun overlaps(existing: DocumentSnapshot): Boolean =
+                        existing.id != id &&
+                            existing.getString("dayOfWeek") == schoolClass.dayOfWeek &&
+                            existing.getString("studyPeriod") == schoolClass.studyPeriod &&
+                            AcademicCalculator.weekRangesOverlap(
+                                (existing.getLong("startWeek") ?: 1L).toInt(),
+                                (existing.getLong("endWeek") ?: 20L).toInt(),
+                                schoolClass.startWeek,
+                                schoolClass.endWeek
+                            )
+                    val roomConflict = classesTask.result.documents.any { existing ->
+                        overlaps(existing) && existing.getString("room")?.equals(schoolClass.room, true) == true
+                    }
+                    val teacherConflict = teacherUid.isNotBlank() && classesTask.result.documents.any { existing ->
+                        overlaps(existing) && existing.getString("teacherUid") == teacherUid
+                    }
+                    if (roomConflict || teacherConflict) {
+                        val reason = if (roomConflict) "Phòng ${schoolClass.room}" else "Giảng viên"
+                        callback(Result.failure(IllegalArgumentException(
+                            "$reason đã có lịch trùng từ tuần ${schoolClass.startWeek} đến ${schoolClass.endWeek}"
+                        )))
+                        return@addOnSuccessListener
+                    }
+                    val batch = db.batch()
+                    batch.update(
+                        db.collection(CLASSES).document(id),
+                        mapOf(
+                            "className" to schoolClass.className.trim(),
+                            "cohort" to schoolClass.cohort.trim(),
+                            "semester" to schoolClass.semester.trim(),
+                            "academicYear" to schoolClass.academicYear.trim(),
+                            "facultyId" to schoolClass.facultyId,
+                            "subjectId" to schoolClass.subjectId,
+                            "subjectName" to schoolClass.subjectName,
+                            "dayOfWeek" to schoolClass.dayOfWeek,
+                            "studyPeriod" to schoolClass.studyPeriod,
+                            "room" to schoolClass.room,
+                            "startWeek" to schoolClass.startWeek,
+                            "endWeek" to schoolClass.endWeek,
+                            "department" to schoolClass.department.trim(),
+                            "status" to schoolClass.status
+                        )
+                    )
+                    assignmentsTask.result.documents.forEach { assignment ->
                         batch.update(
-                            db.collection(CLASSES).document(id),
+                            assignment.reference,
                             mapOf(
-                                "className" to schoolClass.className.trim(),
-                                "cohort" to schoolClass.cohort.trim(),
-                                "semester" to schoolClass.semester.trim(),
-                                "department" to schoolClass.department.trim(),
-                                "status" to schoolClass.status
+                                "classCode" to id,
+                                "semester" to schoolClass.semester.trim()
                             )
                         )
-                        assignments.documents.forEach { assignment ->
-                            batch.update(
-                                assignment.reference,
-                                mapOf(
-                                    "classCode" to id,
-                                    "semester" to schoolClass.semester.trim()
-                                )
-                            )
-                        }
-                        batch.commit()
-                            .addOnSuccessListener { callback(Result.success(Unit)) }
-                            .addOnFailureListener { callback(Result.failure(it)) }
                     }
-                    .addOnFailureListener { callback(Result.failure(it)) }
+                    batch.commit()
+                        .addOnSuccessListener { callback(Result.success(Unit)) }
+                        .addOnFailureListener { callback(Result.failure(it)) }
+                }.addOnFailureListener { callback(Result.failure(it)) }
             }
             .addOnFailureListener { callback(Result.failure(it)) }
     }
@@ -296,6 +660,10 @@ object FirebaseRepository {
                     val remainingClassIds = student.enrolledClassIds().filterNot { it == classId }
                     if (remainingClassIds.isEmpty()) {
                         operations += { batch -> batch.delete(document.reference) }
+                        if (student.accountUid.isNotBlank()) {
+                            operations += { batch -> batch.delete(db.collection(USERS).document(student.accountUid)) }
+                            operations += { batch -> batch.delete(db.collection(PROVISIONED_ACCOUNTS).document(student.accountUid)) }
+                        }
                     } else {
                         val primaryClassId = student.classId
                             .takeIf { it.isNotBlank() && it != classId }
@@ -312,7 +680,10 @@ object FirebaseRepository {
                     }
                 }
                 operations += { batch -> batch.delete(db.collection(CLASSES).document(classId)) }
-                commitOperationsInBatches(operations, callback)
+                commitOperationsInBatches(operations) { commitResult ->
+                    commitResult.onSuccess { refreshStudentTeacherAccess(callback) }
+                        .onFailure { callback(Result.failure(it)) }
+                }
             }
             .addOnFailureListener { callback(Result.failure(it)) }
     }
@@ -338,6 +709,37 @@ object FirebaseRepository {
         commitChunk(0)
     }
 
+    /**
+     * Rebuilds the denormalized teacher access list on every student from their current classes.
+     * This keeps Firestore rules strict even after assigning/reassigning a teacher or deleting a class.
+     */
+    private fun refreshStudentTeacherAccess(callback: (Result<Unit>) -> Unit) {
+        val classesTask = db.collection(CLASSES).get()
+        val studentsTask = db.collection(STUDENTS).get()
+        Tasks.whenAllComplete(classesTask, studentsTask).addOnSuccessListener { completed ->
+            val failed = completed.firstOrNull { !it.isSuccessful }
+            if (failed != null) {
+                callback(Result.failure(failed.exception ?: IllegalStateException("Không đồng bộ được quyền giảng viên")))
+                return@addOnSuccessListener
+            }
+            val teacherByClass = classesTask.result.documents.associate { document ->
+                document.id to document.getString("teacherUid").orEmpty()
+            }
+            val operations = studentsTask.result.documents.mapNotNull { document ->
+                val student = document.toObject(Student::class.java) ?: return@mapNotNull null
+                val teacherUids = student.enrolledClassIds()
+                    .mapNotNull { classId -> teacherByClass[classId]?.takeIf(String::isNotBlank) }
+                    .distinct()
+                if (student.teacherUids == teacherUids) null
+                else ({ batch: WriteBatch ->
+                    batch.update(document.reference, "teacherUids", teacherUids)
+                    Unit
+                })
+            }
+            commitOperationsInBatches(operations, callback)
+        }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
     fun observeClasses(
         onChange: (List<SchoolClass>) -> Unit,
         onError: (Exception) -> Unit
@@ -351,6 +753,14 @@ object FirebaseRepository {
         })
     }
 
+    fun loadFaculties(callback: (Result<List<Faculty>>) -> Unit) {
+        db.collection(FACULTIES).get().addOnSuccessListener { snapshot ->
+            callback(Result.success(snapshot.documents.mapNotNull { document ->
+                document.toObject(Faculty::class.java)?.apply { facultyId = document.id }
+            }.sortedBy { it.facultyName }))
+        }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
     fun observeSubjects(
         onChange: (List<Subject>) -> Unit,
         onError: (Exception) -> Unit
@@ -362,6 +772,19 @@ object FirebaseRepository {
         onChange(snapshot?.documents.orEmpty().mapNotNull { document ->
             document.toObject(Subject::class.java)?.apply { subjectId = document.id }
         }.sortedBy { it.subjectCode })
+    }
+
+    fun loadSubject(subjectId: String, callback: (Result<Subject>) -> Unit) {
+        if (subjectId.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Chưa chọn môn học")))
+            return
+        }
+        db.collection(SUBJECTS).document(subjectId).get()
+            .addOnSuccessListener { document ->
+                val subject = document.toObject(Subject::class.java)
+                if (subject == null) callback(Result.failure(IllegalStateException("Không tìm thấy môn học")))
+                else callback(Result.success(subject.apply { this.subjectId = document.id }))
+            }.addOnFailureListener { callback(Result.failure(it)) }
     }
 
     fun addStudent(student: Student, callback: (Result<Unit>) -> Unit) {
@@ -396,20 +819,110 @@ object FirebaseRepository {
                 reference.update(
                     mapOf(
                         "classId" to existingStudent.classId.ifBlank { student.classId },
-                        "classIds" to classIds
+                        "classIds" to classIds,
+                        "teacherUids" to (existingStudent.teacherUids + student.teacherUids).distinct()
                     )
-                ).addOnSuccessListener { callback(Result.success(Unit)) }
+                ).addOnSuccessListener { refreshStudentTeacherAccess(callback) }
                     .addOnFailureListener { callback(Result.failure(it)) }
             } else {
                 student.studentId = id
                 student.studentCode = id
                 student.classIds = listOf(student.classId)
                 student.createdAt = System.currentTimeMillis()
-                reference.set(student)
-                    .addOnSuccessListener { callback(Result.success(Unit)) }
-                    .addOnFailureListener { callback(Result.failure(it)) }
+                provisionStudentAccount(student) { provisionResult ->
+                    provisionResult.onSuccess { provisionedStudent ->
+                        reference.set(provisionedStudent)
+                            .addOnSuccessListener { refreshStudentTeacherAccess(callback) }
+                            .addOnFailureListener { callback(Result.failure(it)) }
+                    }.onFailure { callback(Result.failure(it)) }
+                }
             }
         }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    private fun provisionStudentAccount(
+        student: Student,
+        attempt: Int = 0,
+        batchId: String = "BATCH_${System.currentTimeMillis()}",
+        callback: (Result<Student>) -> Unit
+    ) {
+        if (attempt >= 5) {
+            callback(Result.failure(IllegalStateException("Không thể sinh email không trùng cho sinh viên ${student.studentCode}")))
+            return
+        }
+        val email = generateStudentEmail(student.fullName)
+        val password = (10000000 + random.nextInt(90000000)).toString()
+        val context = auth.app.applicationContext
+        val secondaryApp = FirebaseApp.getApps(context).firstOrNull { it.name == PROVISIONING_APP }
+            ?: FirebaseApp.initializeApp(context, auth.app.options, PROVISIONING_APP)
+        val secondaryAuth = FirebaseAuth.getInstance(secondaryApp)
+        secondaryAuth.createUserWithEmailAndPassword(email, password)
+            .addOnSuccessListener { result ->
+                val uid = result.user?.uid.orEmpty()
+                if (uid.isBlank()) {
+                    secondaryAuth.signOut()
+                    callback(Result.failure(IllegalStateException("Không nhận được mã tài khoản sinh viên")))
+                    return@addOnSuccessListener
+                }
+                val profile = UserProfile(
+                    uid = uid,
+                    fullName = student.fullName,
+                    email = email,
+                    role = Roles.STUDENT,
+                    status = AccountStatus.APPROVED,
+                    studentId = student.studentId,
+                    facultyId = student.facultyId,
+                    department = student.major,
+                    createdAt = System.currentTimeMillis()
+                )
+                val allocation = mapOf(
+                    "accountId" to uid,
+                    "studentId" to student.studentId,
+                    "studentName" to student.fullName,
+                    "classId" to student.classId,
+                    "batchId" to batchId,
+                    "email" to email,
+                    "initialPassword" to password,
+                    "createdAt" to System.currentTimeMillis()
+                )
+                val batch = db.batch()
+                batch.set(db.collection(USERS).document(uid), profile)
+                batch.set(db.collection(PROVISIONED_ACCOUNTS).document(uid), allocation)
+                batch.commit().addOnSuccessListener {
+                    secondaryAuth.signOut()
+                    callback(Result.success(student.copy(email = email, accountUid = uid)))
+                }.addOnFailureListener { error ->
+                    result.user?.delete()?.addOnCompleteListener {
+                        secondaryAuth.signOut()
+                        callback(Result.failure(error))
+                    }
+                }
+            }
+            .addOnFailureListener { error ->
+                secondaryAuth.signOut()
+                if (error.message.orEmpty().contains("email", ignoreCase = true) &&
+                    error.message.orEmpty().contains("already", ignoreCase = true)
+                ) {
+                    provisionStudentAccount(student, attempt + 1, batchId, callback)
+                } else {
+                    callback(Result.failure(error))
+                }
+            }
+    }
+
+    private fun generateStudentEmail(fullName: String): String {
+        val ascii = Normalizer.normalize(fullName.trim(), Normalizer.Form.NFD)
+            .replace("đ", "d", ignoreCase = true)
+            .replace(Regex("\\p{M}+"), "")
+            .lowercase(Locale.ROOT)
+        val parts = ascii.split(Regex("[^a-z0-9]+"))
+            .filter { it.isNotBlank() }
+        val stem = when {
+            parts.size >= 2 -> parts.last() + parts.first()
+            parts.isNotEmpty() -> parts.first()
+            else -> "sinhvien"
+        }
+        return "$stem${1000 + random.nextInt(9000)}@gmail.com"
     }
 
     fun updateStudent(student: Student, callback: (Result<Unit>) -> Unit) {
@@ -441,6 +954,8 @@ object FirebaseRepository {
                         "email" to student.email.trim(),
                         "phone" to student.phone.trim(),
                         "address" to student.address.trim(),
+                        "facultyId" to student.facultyId,
+                        "major" to student.major,
                         "classId" to student.classId,
                         "status" to student.status
                     )
@@ -455,17 +970,30 @@ object FirebaseRepository {
             callback(Result.failure(IllegalArgumentException("Chưa chọn sinh viên")))
             return
         }
-        db.collection(GRADES).whereEqualTo("studentId", studentId).limit(1).get()
-            .addOnSuccessListener { grades ->
+        val studentRef = db.collection(STUDENTS).document(studentId)
+        studentRef.get().addOnSuccessListener { document ->
+            val student = document.toObject(Student::class.java)
+            if (student == null) {
+                callback(Result.failure(IllegalStateException("Không tìm thấy sinh viên")))
+                return@addOnSuccessListener
+            }
+            db.collection(GRADES).whereEqualTo("studentId", studentId).limit(1).get()
+                .addOnSuccessListener { grades ->
                 if (!grades.isEmpty) {
                     callback(Result.failure(IllegalStateException("Không thể xóa sinh viên đã có điểm")))
                 } else {
-                    db.collection(STUDENTS).document(studentId).delete()
+                    val batch = db.batch()
+                    batch.delete(studentRef)
+                    if (student.accountUid.isNotBlank()) {
+                        batch.delete(db.collection(USERS).document(student.accountUid))
+                        batch.delete(db.collection(PROVISIONED_ACCOUNTS).document(student.accountUid))
+                    }
+                    batch.commit()
                         .addOnSuccessListener { callback(Result.success(Unit)) }
                         .addOnFailureListener { callback(Result.failure(it)) }
                 }
-            }
-            .addOnFailureListener { callback(Result.failure(it)) }
+                }.addOnFailureListener { callback(Result.failure(it)) }
+        }.addOnFailureListener { callback(Result.failure(it)) }
     }
 
     fun importStudents(students: List<Student>, callback: (Result<Int>) -> Unit) {
@@ -521,6 +1049,7 @@ object FirebaseRepository {
                 return@addOnSuccessListener
             }
             val documents = checks.map { it.result }
+            val newStudents = normalized.filterIndexed { index, _ -> !documents[index].exists() }
             val batch = db.batch()
             normalized.forEachIndexed { index, student ->
                 val document = documents[index]
@@ -538,7 +1067,8 @@ object FirebaseRepository {
                         references[index],
                         mapOf(
                             "classId" to existingStudent.classId.ifBlank { student.classId },
-                            "classIds" to (existingStudent.enrolledClassIds() + student.classId).distinct()
+                            "classIds" to (existingStudent.enrolledClassIds() + student.classId).distinct(),
+                            "teacherUids" to (existingStudent.teacherUids + student.teacherUids).distinct()
                         )
                     )
                 } else {
@@ -546,9 +1076,44 @@ object FirebaseRepository {
                 }
             }
             batch.commit()
-                .addOnSuccessListener { callback(Result.success(normalized.size)) }
+                .addOnSuccessListener {
+                    provisionImportedStudents(
+                        newStudents,
+                        batchId = "BATCH_${System.currentTimeMillis()}",
+                        callback = { provisionResult ->
+                        provisionResult.onSuccess {
+                            refreshStudentTeacherAccess { refreshResult ->
+                                refreshResult.onSuccess { callback(Result.success(normalized.size)) }
+                                    .onFailure { callback(Result.failure(it)) }
+                            }
+                        }
+                            .onFailure { callback(Result.failure(it)) }
+                        }
+                    )
+                }
                 .addOnFailureListener { callback(Result.failure(it)) }
         }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    private fun provisionImportedStudents(
+        students: List<Student>,
+        index: Int = 0,
+        batchId: String,
+        callback: (Result<Unit>) -> Unit
+    ) {
+        if (index >= students.size) {
+            callback(Result.success(Unit))
+            return
+        }
+        provisionStudentAccount(students[index], batchId = batchId) { result ->
+            result.onSuccess { provisioned ->
+                db.collection(STUDENTS).document(provisioned.studentId).update(
+                    mapOf("email" to provisioned.email, "accountUid" to provisioned.accountUid)
+                ).addOnSuccessListener {
+                    provisionImportedStudents(students, index + 1, batchId, callback)
+                }.addOnFailureListener { callback(Result.failure(it)) }
+            }.onFailure { callback(Result.failure(it)) }
+        }
     }
 
     fun observeStudents(
@@ -556,7 +1121,13 @@ object FirebaseRepository {
         onChange: (List<Student>) -> Unit,
         onError: (Exception) -> Unit
     ): ListenerRegistration {
-        return db.collection(STUDENTS).addSnapshotListener { snapshot, error ->
+        val collection = db.collection(STUDENTS)
+        val query = if (AppSession.currentUser?.role == Roles.TEACHER) {
+            collection.whereArrayContains("teacherUids", auth.currentUser?.uid.orEmpty())
+        } else {
+            collection
+        }
+        return query.addSnapshotListener { snapshot, error ->
             if (error != null) {
                 onError(error)
                 return@addSnapshotListener
@@ -630,20 +1201,50 @@ object FirebaseRepository {
                         semester = schoolClass.semester,
                         createdAt = System.currentTimeMillis()
                     )
-                    val batch = db.batch()
-                    batch.set(db.collection(SUBJECTS).document(normalizedSubjectCode), mapOf(
-                        "subjectId" to normalizedSubjectCode,
-                        "subjectCode" to normalizedSubjectCode,
-                        "subjectName" to subjectName.trim(),
-                        "credits" to 3
-                    ), SetOptions.merge())
-                    batch.set(assignmentRef, assignment)
-                    batch.commit()
-                        .addOnSuccessListener {
-                            AppSession.selectedAssignmentId = assignment.assignmentId
-                            callback(Result.success(assignment))
-                        }
-                        .addOnFailureListener { callback(Result.failure(it)) }
+                    db.collection(CLASSES).whereEqualTo("teacherUid", teacherUid).get()
+                        .addOnSuccessListener { teacherClasses ->
+                            val conflict = teacherClasses.documents.any { existing ->
+                                existing.id != classId &&
+                                    existing.getString("dayOfWeek") == schoolClass.dayOfWeek &&
+                                    existing.getString("studyPeriod") == schoolClass.studyPeriod &&
+                                    AcademicCalculator.weekRangesOverlap(
+                                        (existing.getLong("startWeek") ?: 1L).toInt(),
+                                        (existing.getLong("endWeek") ?: 20L).toInt(),
+                                        schoolClass.startWeek,
+                                        schoolClass.endWeek
+                                    )
+                            }
+                            if (conflict) {
+                                callback(Result.failure(IllegalArgumentException("Giảng viên đã có lịch vào ${schoolClass.dayOfWeek} ${schoolClass.studyPeriod}")))
+                                return@addOnSuccessListener
+                            }
+                            val batch = db.batch()
+                            batch.set(db.collection(SUBJECTS).document(normalizedSubjectCode), mapOf(
+                                "subjectId" to normalizedSubjectCode,
+                                "subjectCode" to normalizedSubjectCode,
+                                "subjectName" to subjectName.trim(),
+                                "credits" to 3
+                            ), SetOptions.merge())
+                            batch.set(assignmentRef, assignment)
+                            batch.update(
+                                db.collection(CLASSES).document(classId),
+                                mapOf(
+                                    "subjectId" to normalizedSubjectCode,
+                                    "subjectName" to subjectName.trim(),
+                                    "teacherUid" to teacherUid,
+                                    "teacherName" to teacher.fullName
+                                )
+                            )
+                            batch.commit()
+                                .addOnSuccessListener {
+                                    AppSession.selectedAssignmentId = assignment.assignmentId
+                                    refreshStudentTeacherAccess { refreshResult ->
+                                        refreshResult.onSuccess { callback(Result.success(assignment)) }
+                                            .onFailure { callback(Result.failure(it)) }
+                                    }
+                                }
+                                .addOnFailureListener { callback(Result.failure(it)) }
+                        }.addOnFailureListener { callback(Result.failure(it)) }
                 }.addOnFailureListener { callback(Result.failure(it)) }
             }
             .addOnFailureListener { callback(Result.failure(it)) }
@@ -668,6 +1269,86 @@ object FirebaseRepository {
                 }.sortedWith(compareBy<TeachingAssignment> { it.classCode }.thenBy { it.subjectName })
                 onChange(assignments)
             }
+    }
+
+    fun observeAllAssignments(
+        onChange: (List<TeachingAssignment>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration = db.collection(ASSIGNMENTS).addSnapshotListener { snapshot, error ->
+        if (error != null) {
+            onError(error)
+            return@addSnapshotListener
+        }
+        onChange(snapshot?.documents.orEmpty().mapNotNull { document ->
+            document.toObject(TeachingAssignment::class.java)?.apply { assignmentId = document.id }
+        }.sortedWith(compareBy<TeachingAssignment> { it.classCode }.thenBy { it.subjectName }))
+    }
+
+    fun loadAssignment(assignmentId: String, callback: (Result<TeachingAssignment>) -> Unit) {
+        db.collection(ASSIGNMENTS).document(assignmentId).get()
+            .addOnSuccessListener { document ->
+                val assignment = document.toObject(TeachingAssignment::class.java)
+                if (assignment == null) callback(Result.failure(IllegalStateException("Không tìm thấy phân công")))
+                else callback(Result.success(assignment.apply { this.assignmentId = document.id }))
+            }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun observeCurrentUserSchedule(
+        teacherMode: Boolean,
+        onChange: (List<SchoolClass>) -> Unit,
+        onError: (Exception) -> Unit
+    ): ListenerRegistration {
+        if (teacherMode) {
+            val uid = auth.currentUser?.uid.orEmpty()
+            return db.collection(ASSIGNMENTS).whereEqualTo("teacherUid", uid)
+                .addSnapshotListener { snapshot, error ->
+                    if (error != null) {
+                        onError(error)
+                        return@addSnapshotListener
+                    }
+                    val assignments = snapshot?.documents.orEmpty().mapNotNull {
+                        it.toObject(TeachingAssignment::class.java)
+                    }
+                    val classIds = assignments.map { it.classId }.filter { it.isNotBlank() }.distinct()
+                    if (classIds.isEmpty()) {
+                        onChange(emptyList())
+                        return@addSnapshotListener
+                    }
+                    val lookups = classIds.map { db.collection(CLASSES).document(it).get() }
+                    Tasks.whenAllComplete(lookups).addOnSuccessListener {
+                        val assignmentByClass = assignments.associateBy { item -> item.classId }
+                        onChange(lookups.mapNotNull { task ->
+                            task.result.toObject(SchoolClass::class.java)?.apply {
+                                classId = task.result.id
+                                val assignment = assignmentByClass[classId]
+                                if (teacherUid.isBlank()) teacherUid = uid
+                                if (teacherName.isBlank()) teacherName = assignment?.teacherName.orEmpty()
+                                if (subjectId.isBlank()) subjectId = assignment?.subjectId.orEmpty()
+                                if (subjectName.isBlank()) subjectName = assignment?.subjectName.orEmpty()
+                            }
+                        })
+                    }.addOnFailureListener { onError(it) }
+                }
+        }
+
+        val studentId = AppSession.selectedStudentId.orEmpty()
+        return db.collection(STUDENTS).document(studentId).addSnapshotListener { document, error ->
+            if (error != null) {
+                onError(error)
+                return@addSnapshotListener
+            }
+            val classIds = document?.toObject(Student::class.java)?.enrolledClassIds().orEmpty()
+            if (classIds.isEmpty()) {
+                onChange(emptyList())
+                return@addSnapshotListener
+            }
+            val lookups = classIds.map { db.collection(CLASSES).document(it).get() }
+            Tasks.whenAllComplete(lookups).addOnSuccessListener {
+                onChange(lookups.mapNotNull { task ->
+                    task.result.toObject(SchoolClass::class.java)?.apply { classId = task.result.id }
+                })
+            }.addOnFailureListener { onError(it) }
+        }
     }
 
     fun loadGrades(
@@ -714,15 +1395,29 @@ object FirebaseRepository {
                         .mapNotNull { document ->
                             document.toObject(TeachingAssignment::class.java)?.let { document.id to it }
                         }.toMap()
-                    callback(Result.success(grades.map { grade ->
-                        val assignment = assignments[grade.assignmentId]
-                        StudentResult(
-                            subjectCode = assignment?.subjectId.orEmpty(),
-                            subjectName = assignment?.subjectName ?: "Môn học",
-                            teacherName = assignment?.teacherName.orEmpty(),
-                            averageScore = grade.averageScore
-                        )
-                    }))
+                    val subjectIds = assignments.values.map { it.subjectId }
+                        .filter { it.isNotBlank() }.distinct()
+                    val subjectLookups = subjectIds.map { db.collection(SUBJECTS).document(it).get() }
+                    Tasks.whenAllComplete(subjectLookups).addOnSuccessListener {
+                        val subjects = subjectLookups.mapNotNull { task ->
+                            task.result.toObject(Subject::class.java)?.let { task.result.id to it }
+                        }.toMap()
+                        callback(Result.success(grades.map { grade ->
+                            val assignment = assignments[grade.assignmentId]
+                            val subject = subjects[assignment?.subjectId]
+                            StudentResult(
+                                subjectCode = assignment?.subjectId.orEmpty(),
+                                subjectName = assignment?.subjectName ?: "Môn học",
+                                teacherName = assignment?.teacherName.orEmpty(),
+                                semester = assignment?.semester.orEmpty(),
+                                credits = subject?.credits ?: 3,
+                                processScore = grade.processScore,
+                                midtermScore = grade.midtermScore,
+                                finalScore = grade.finalScore,
+                                averageScore = grade.averageScore
+                            )
+                        }))
+                    }.addOnFailureListener { callback(Result.failure(it)) }
                 }.addOnFailureListener { callback(Result.failure(it)) }
             }
             .addOnFailureListener { callback(Result.failure(it)) }
@@ -742,27 +1437,53 @@ object FirebaseRepository {
             callback(Result.failure(IllegalArgumentException("Điểm phải nằm trong khoảng 0 đến 10")))
             return
         }
-        val batch = db.batch()
-        val now = System.currentTimeMillis()
-        scores.forEach { (studentId, score) ->
-            val gradeId = "${assignmentId}_$studentId"
-            batch.set(db.collection(GRADES).document(gradeId), mapOf(
-                "gradeId" to gradeId,
-                "studentId" to studentId,
-                "assignmentId" to assignmentId,
-                "processScore" to score.processScore,
-                "midtermScore" to score.midtermScore,
-                "finalScore" to score.finalScore,
-                "averageScore" to AcademicCalculator.weightedAverage(
-                    score.processScore,
-                    score.midtermScore,
-                    score.finalScore
-                ),
-                "updatedAt" to now,
-                "updatedByUid" to (auth.currentUser?.uid ?: "")
-            ), SetOptions.merge())
+        db.collection(ASSIGNMENTS).document(assignmentId).get()
+            .addOnSuccessListener { assignmentDocument ->
+                val assignment = assignmentDocument.toObject(TeachingAssignment::class.java)
+                if (assignment == null) {
+                    callback(Result.failure(IllegalStateException("Không tìm thấy phân công giảng dạy")))
+                    return@addOnSuccessListener
+                }
+                db.collection(SUBJECTS).document(assignment.subjectId).get()
+                    .addOnSuccessListener { subjectDocument ->
+                        val subject = subjectDocument.toObject(Subject::class.java) ?: Subject()
+                        val batch = db.batch()
+                        val now = System.currentTimeMillis()
+                        scores.forEach { (studentId, score) ->
+                            val gradeId = "${assignmentId}_$studentId"
+                            batch.set(db.collection(GRADES).document(gradeId), mapOf(
+                                "gradeId" to gradeId,
+                                "studentId" to studentId,
+                                "assignmentId" to assignmentId,
+                                "processScore" to score.processScore,
+                                "midtermScore" to score.midtermScore,
+                                "finalScore" to score.finalScore,
+                                "averageScore" to AcademicCalculator.weightedAverage(
+                                    score.processScore,
+                                    score.midtermScore,
+                                    score.finalScore,
+                                    subject.processWeight,
+                                    subject.midtermWeight,
+                                    subject.finalWeight
+                                ),
+                                "updatedAt" to now,
+                                "updatedByUid" to (auth.currentUser?.uid ?: "")
+                            ), SetOptions.merge())
+                        }
+                        batch.commit()
+                            .addOnSuccessListener { callback(Result.success(Unit)) }
+                            .addOnFailureListener { callback(Result.failure(it)) }
+                    }.addOnFailureListener { callback(Result.failure(it)) }
+            }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun deleteGrade(studentId: String, callback: (Result<Unit>) -> Unit) {
+        val assignmentId = AppSession.selectedAssignmentId.orEmpty()
+        if (assignmentId.isBlank() || studentId.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Thiếu lớp hoặc sinh viên cần xóa điểm")))
+            return
         }
-        batch.commit()
+        db.collection(GRADES).document("${assignmentId}_$studentId").delete()
             .addOnSuccessListener { callback(Result.success(Unit)) }
             .addOnFailureListener { callback(Result.failure(it)) }
     }
@@ -830,10 +1551,168 @@ object FirebaseRepository {
                         studentsById,
                         existingClassIds
                     )
-                    val teacherByAssignment = assignmentsById.mapValues { it.value.teacherName }
-                    callback(Result.success(AcademicCalculator.summarize(validGrades, teacherByAssignment)))
+                    callback(Result.success(AcademicCalculator.summarize(validGrades, assignmentsById)))
                 }
                 .addOnFailureListener { callback(Result.failure(it)) }
         }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun loadStatisticsOptions(callback: (Result<List<StatisticsFilterOption>>) -> Unit) {
+        val facultiesTask = db.collection(FACULTIES).get()
+        val subjectsTask = db.collection(SUBJECTS).get()
+        val classesTask = db.collection(CLASSES).get()
+        val teachersTask = db.collection(USERS).whereEqualTo("role", Roles.TEACHER).get()
+        Tasks.whenAllComplete(facultiesTask, subjectsTask, classesTask, teachersTask)
+            .addOnSuccessListener { completed ->
+                val failed = completed.firstOrNull { !it.isSuccessful }
+                if (failed != null) {
+                    callback(Result.failure(failed.exception ?: IllegalStateException("Không tải được bộ lọc")))
+                    return@addOnSuccessListener
+                }
+                val options = mutableListOf(StatisticsFilterOption())
+                options += facultiesTask.result.documents.mapNotNull { document ->
+                    document.toObject(Faculty::class.java)?.let {
+                        StatisticsFilterOption("Khoa • ${it.facultyName}", "FACULTY", document.id)
+                    }
+                }
+                options += subjectsTask.result.documents.mapNotNull { document ->
+                    document.toObject(Subject::class.java)?.let {
+                        StatisticsFilterOption("Môn • ${it.subjectName}", "SUBJECT", document.id)
+                    }
+                }
+                options += classesTask.result.documents.mapNotNull { document ->
+                    document.toObject(SchoolClass::class.java)?.let {
+                        StatisticsFilterOption("Lớp • ${it.classCode}", "CLASS", document.id)
+                    }
+                }
+                options += teachersTask.result.documents.mapNotNull { document ->
+                    document.toObject(UserProfile::class.java)?.let {
+                        StatisticsFilterOption("GV • ${it.fullName}", "TEACHER", document.id)
+                    }
+                }
+                callback(Result.success(options))
+            }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun loadStatisticsFiltered(
+        option: StatisticsFilterOption,
+        callback: (Result<StatisticsSummary>) -> Unit
+    ) {
+        if (option.type == "ALL") {
+            loadStatistics(callback)
+            return
+        }
+        val gradesTask = db.collection(GRADES).get()
+        val assignmentsTask = db.collection(ASSIGNMENTS).get()
+        val classesTask = db.collection(CLASSES).get()
+        val studentsTask = db.collection(STUDENTS).get()
+        Tasks.whenAllComplete(gradesTask, assignmentsTask, classesTask, studentsTask)
+            .addOnSuccessListener { completed ->
+                val failed = completed.firstOrNull { !it.isSuccessful }
+                if (failed != null) {
+                    callback(Result.failure(failed.exception ?: IllegalStateException("Không tải được thống kê")))
+                    return@addOnSuccessListener
+                }
+                val assignmentsById = assignmentsTask.result.documents.mapNotNull { document ->
+                    document.toObject(TeachingAssignment::class.java)?.let { document.id to it }
+                }.toMap()
+                val classesById = classesTask.result.documents.mapNotNull { document ->
+                    document.toObject(SchoolClass::class.java)?.let { document.id to it }
+                }.toMap()
+                val selectedAssignmentIds = assignmentsById.filter { (_, assignment) ->
+                    when (option.type) {
+                        "FACULTY" -> classesById[assignment.classId]?.facultyId == option.id
+                        "SUBJECT" -> assignment.subjectId == option.id
+                        "CLASS" -> assignment.classId == option.id
+                        "TEACHER" -> assignment.teacherUid == option.id
+                        else -> true
+                    }
+                }.keys
+                val studentsById = studentsTask.result.documents.mapNotNull { document ->
+                    document.toObject(Student::class.java)?.let { document.id to it }
+                }.toMap()
+                val grades = gradesTask.result.documents.mapNotNull { it.toObject(GradeRecord::class.java) }
+                    .filter { it.assignmentId in selectedAssignmentIds }
+                val valid = AcademicCalculator.filterValidGrades(
+                    grades, assignmentsById, studentsById, classesById.keys
+                )
+                callback(Result.success(AcademicCalculator.summarize(valid, assignmentsById)))
+            }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun loadTeacherStatisticsOptions(callback: (Result<List<StatisticsFilterOption>>) -> Unit) {
+        val uid = auth.currentUser?.uid.orEmpty()
+        db.collection(ASSIGNMENTS).whereEqualTo("teacherUid", uid).get()
+            .addOnSuccessListener { snapshot ->
+                val assignments = snapshot.documents.mapNotNull { document ->
+                    document.toObject(TeachingAssignment::class.java)?.apply { assignmentId = document.id }
+                }
+                val options = mutableListOf(StatisticsFilterOption("Tất cả lớp đang dạy"))
+                options += assignments.distinctBy { it.subjectId }.map {
+                    StatisticsFilterOption("Môn • ${it.subjectName}", "SUBJECT", it.subjectId)
+                }
+                options += assignments.distinctBy { it.classId }.map {
+                    StatisticsFilterOption("Lớp • ${it.classCode}", "CLASS", it.classId)
+                }
+                callback(Result.success(options))
+            }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    fun loadTeacherStatistics(callback: (Result<StatisticsSummary>) -> Unit) =
+        loadTeacherStatisticsFiltered(StatisticsFilterOption(), callback)
+
+    fun loadTeacherStatisticsFiltered(
+        option: StatisticsFilterOption,
+        callback: (Result<StatisticsSummary>) -> Unit
+    ) {
+        val uid = auth.currentUser?.uid.orEmpty()
+        db.collection(ASSIGNMENTS).whereEqualTo("teacherUid", uid).get()
+            .addOnSuccessListener { assignmentSnapshot ->
+                val allAssignments = assignmentSnapshot.documents.mapNotNull { document ->
+                    document.toObject(TeachingAssignment::class.java)?.let { document.id to it }
+                }.toMap()
+                val assignmentsById = allAssignments.filter { (_, assignment) ->
+                    when (option.type) {
+                        "SUBJECT" -> assignment.subjectId == option.id
+                        "CLASS" -> assignment.classId == option.id
+                        else -> true
+                    }
+                }
+                if (assignmentsById.isEmpty()) {
+                    callback(Result.success(StatisticsSummary()))
+                    return@addOnSuccessListener
+                }
+
+                // Each query is constrained to a teacher-owned assignment so Firestore Rules can
+                // prove that no grade belonging to another teacher is returned.
+                val gradeTasks = assignmentsById.keys.map { assignmentId ->
+                    db.collection(GRADES).whereEqualTo("assignmentId", assignmentId).get()
+                }
+                val classTasks = assignmentsById.values.map { assignment ->
+                    db.collection(CLASSES).document(assignment.classId).get()
+                }
+                val studentsTask = db.collection(STUDENTS).whereArrayContains("teacherUids", uid).get()
+                val lookups = gradeTasks + classTasks + listOf(studentsTask)
+                Tasks.whenAllComplete(lookups).addOnSuccessListener { completed ->
+                    val failed = completed.firstOrNull { !it.isSuccessful }
+                    if (failed != null) {
+                        callback(Result.failure(failed.exception ?: IllegalStateException("Không tải được thống kê")))
+                        return@addOnSuccessListener
+                    }
+                    val grades = gradeTasks.flatMap { task ->
+                        task.result.documents.mapNotNull { it.toObject(GradeRecord::class.java) }
+                    }
+                    val studentsById = studentsTask.result.documents.mapNotNull { document ->
+                        document.toObject(Student::class.java)?.let { document.id to it }
+                    }.toMap()
+                    val existingClassIds = classTasks.mapNotNull { task ->
+                        task.result.takeIf(DocumentSnapshot::exists)?.id
+                    }.toSet()
+                    val validGrades = AcademicCalculator.filterValidGrades(
+                        grades, assignmentsById, studentsById, existingClassIds
+                    )
+                    callback(Result.success(AcademicCalculator.summarize(validGrades, assignmentsById)))
+                }.addOnFailureListener { callback(Result.failure(it)) }
+            }.addOnFailureListener { callback(Result.failure(it)) }
     }
 }

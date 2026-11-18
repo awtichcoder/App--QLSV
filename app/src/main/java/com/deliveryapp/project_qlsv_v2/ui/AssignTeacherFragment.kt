@@ -21,6 +21,8 @@ import com.google.firebase.firestore.ListenerRegistration
 class AssignTeacherFragment : Fragment() {
     private var registration: ListenerRegistration? = null
     private var teachers = emptyList<UserProfile>()
+    private var currentTeacherUid = ""
+    private var classLoaded = false
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         inflater.inflate(R.layout.screen_assign_teacher, container, false)
@@ -38,6 +40,39 @@ class AssignTeacherFragment : Fragment() {
             classId?.let { "Lớp phụ trách: $it" } ?: "Lớp chưa được chọn"
         completeButton.isEnabled = false
 
+        fun refreshTeacherSelection() {
+            if (!classLoaded || teachers.isEmpty()) return
+            val currentIndex = teachers.indexOfFirst { it.uid == currentTeacherUid }
+            if (currentIndex >= 0) teacherSpinner.setSelection(currentIndex)
+            completeButton.isEnabled = !classId.isNullOrBlank()
+        }
+
+        if (!classId.isNullOrBlank()) {
+            FirebaseRepository.loadClass(classId) { result ->
+                if (!isAdded) return@loadClass
+                result.onSuccess { schoolClass ->
+                    classLoaded = true
+                    currentTeacherUid = schoolClass.teacherUid
+                    subjectCodeField.setText(schoolClass.subjectId)
+                    subjectNameField.setText(schoolClass.subjectName)
+                    AppSession.selectedSubjectId = schoolClass.subjectId
+                    AppSession.selectedSubjectName = schoolClass.subjectName
+                    view.findViewById<TextView>(R.id.tvAssignmentClass).text = buildString {
+                        append("Lớp: ${schoolClass.classCode} • ${schoolClass.className}")
+                        append("\nMôn: ${schoolClass.subjectName}")
+                        append("\nGiảng viên hiện tại: ${schoolClass.teacherName.ifBlank { "Chưa phân công" }}")
+                    }
+                    view.findViewById<TextView>(R.id.tvAssignTeacherTitle).text =
+                        if (currentTeacherUid.isBlank()) "Phân công giảng viên" else "Đổi giảng viên"
+                    completeButton.text =
+                        if (currentTeacherUid.isBlank()) "Xác nhận phân công" else "Xác nhận đổi giảng viên"
+                    refreshTeacherSelection()
+                }.onFailure {
+                    toast(it.message ?: "Không tải được thông tin lớp")
+                }
+            }
+        }
+
         registration = FirebaseRepository.observeApprovedTeachers(
             onChange = { approvedTeachers ->
                 if (!isAdded) return@observeApprovedTeachers
@@ -47,7 +82,7 @@ class AssignTeacherFragment : Fragment() {
                     android.R.layout.simple_spinner_dropdown_item,
                     approvedTeachers.map { "${it.fullName} • ${it.teacherCode}" }
                 )
-                completeButton.isEnabled = !classId.isNullOrBlank() && approvedTeachers.isNotEmpty()
+                refreshTeacherSelection()
             },
             onError = { toast(it.message ?: "Không tải được giảng viên") }
         )

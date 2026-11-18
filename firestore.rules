@@ -20,6 +20,19 @@ service cloud.firestore {
         && currentProfile().status == 'APPROVED';
     }
 
+    function isApprovedStudent() {
+      return signedIn() && currentProfile().role == 'STUDENT'
+        && currentProfile().status == 'APPROVED';
+    }
+
+    function currentStudentId() {
+      return currentProfile().studentId;
+    }
+
+    function currentStudent() {
+      return get(/databases/$(database)/documents/students/$(currentStudentId())).data;
+    }
+
     function ownsAssignment(assignmentId) {
       return isApprovedTeacher()
         && get(/databases/$(database)/documents/teachingAssignments/$(assignmentId)).data.teacherUid
@@ -28,41 +41,64 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
-      allow create: if signedIn() && request.auth.uid == uid && (
+      allow create: if isAdmin() || (signedIn() && request.auth.uid == uid && (
         (request.resource.data.role == 'TEACHER'
           && request.resource.data.status == 'PENDING')
         || (request.auth.token.email == 'admin@qlsv.edu.vn'
           && request.resource.data.role == 'ADMIN'
           && request.resource.data.status == 'APPROVED')
-      );
-      allow update, delete: if isAdmin();
+      ));
+      allow update: if isAdmin() || (signedIn() && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['fullName', 'phoneNumber']));
+      allow delete: if isAdmin();
+    }
+
+    match /faculties/{facultyId} {
+      allow read: if isAdmin() || isApprovedTeacher() || isApprovedStudent();
+      allow write: if isAdmin();
     }
 
     match /classes/{classId} {
-      allow read: if isAdmin() || isApprovedTeacher();
+      allow read: if isAdmin()
+        || (isApprovedTeacher() && resource.data.teacherUid == request.auth.uid)
+        || (isApprovedStudent() && classId in currentStudent().classIds);
       allow write: if isAdmin();
     }
 
     match /students/{studentId} {
-      allow read: if isAdmin() || isApprovedTeacher();
-      allow write: if isAdmin();
+      allow read: if isAdmin()
+        || (isApprovedTeacher() && request.auth.uid in resource.data.teacherUids)
+        || (isApprovedStudent() && studentId == currentStudentId());
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || (isApprovedStudent() && studentId == currentStudentId()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['phone', 'address']));
     }
 
     match /subjects/{subjectId} {
-      allow read: if isAdmin() || isApprovedTeacher();
+      allow read: if isAdmin() || isApprovedTeacher() || isApprovedStudent();
       allow write: if isAdmin();
     }
 
     match /teachingAssignments/{assignmentId} {
-      allow read: if isAdmin() || (isApprovedTeacher() && resource.data.teacherUid == request.auth.uid);
+      allow read: if isAdmin()
+        || (isApprovedTeacher() && resource.data.teacherUid == request.auth.uid)
+        || (isApprovedStudent() && resource.data.classId in currentStudent().classIds);
       allow write: if isAdmin();
     }
 
     match /grades/{gradeId} {
-      allow read: if isAdmin() || ownsAssignment(resource.data.assignmentId);
+      allow read: if isAdmin() || ownsAssignment(resource.data.assignmentId)
+        || (isApprovedStudent() && resource.data.studentId == currentStudentId());
       allow create: if isAdmin() || ownsAssignment(request.resource.data.assignmentId);
-      allow update: if isAdmin() || ownsAssignment(resource.data.assignmentId);
-      allow delete: if isAdmin();
+      allow update: if isAdmin() || (ownsAssignment(resource.data.assignmentId)
+        && request.resource.data.studentId == resource.data.studentId
+        && request.resource.data.assignmentId == resource.data.assignmentId);
+      allow delete: if isAdmin() || ownsAssignment(resource.data.assignmentId);
+    }
+
+    match /provisionedAccounts/{accountId} {
+      allow read, write: if isAdmin();
     }
   }
 }

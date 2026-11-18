@@ -122,6 +122,14 @@
             android:layout_marginTop="10dp"
             android:text="Không có tài khoản chờ duyệt" />
 
+        <Button
+            android:id="@+id/btnManageGrades"
+            style="@style/Widget.ProjectQLSVV2.Button.Secondary"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginTop="10dp"
+            android:text="Quản lý bảng điểm toàn hệ thống" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="78dp"
@@ -189,7 +197,7 @@
             android:layout_marginTop="8dp"
             android:gravity="center"
             android:text="Đăng xuất"
-            android:textColor="@color/red_600"
+            android:textColor="@color/text_secondary"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>

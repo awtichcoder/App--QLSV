@@ -56,4 +56,15 @@ class AcademicCalculatorTest {
 
         assertEquals(listOf("G1"), result.map { it.gradeId })
     }
+
+    @Test
+    fun weightedAverage_usesSubjectWeights() {
+        assertEquals(8.3, AcademicCalculator.weightedAverage(8.0, 7.0, 9.0, 30, 20, 50), 0.001)
+    }
+
+    @Test
+    fun creditWeightedGpa_usesCredits() {
+        val gpa = AcademicCalculator.creditWeightedGpa(listOf(9.0 to 3, 6.0 to 1))
+        assertEquals(3.5, gpa ?: 0.0, 0.001)
+    }
 }

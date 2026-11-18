@@ -31,10 +31,29 @@ class AddStudentsFragment : Fragment() {
         val classId = AppSession.selectedClassId
         val importButton = view.findViewById<View>(R.id.btnImportExcel)
         val addButton = view.findViewById<View>(R.id.btnAddStudent)
+        val assignButton = view.findViewById<TextView>(R.id.btnAssignTeacher)
         view.findViewById<TextView>(R.id.tvSelectedClass).text =
             classId?.let { "Thêm dữ liệu cho lớp $it" } ?: "Hãy chọn lớp trước khi thêm dữ liệu"
         importButton.isEnabled = !classId.isNullOrBlank()
         addButton.isEnabled = !classId.isNullOrBlank()
+        assignButton.isEnabled = !classId.isNullOrBlank()
+        if (!classId.isNullOrBlank()) {
+            FirebaseRepository.loadClass(classId) { result ->
+                if (!isAdded) return@loadClass
+                result.onSuccess { schoolClass ->
+                    view.findViewById<TextView>(R.id.tvAssignedTeacher).text =
+                        if (schoolClass.teacherUid.isBlank()) "Giảng viên: Chưa phân công"
+                        else "Giảng viên: ${schoolClass.teacherName}"
+                    assignButton.text = if (schoolClass.teacherUid.isBlank()) {
+                        "Phân công giảng viên"
+                    } else {
+                        "Đổi giảng viên"
+                    }
+                    AppSession.selectedSubjectId = schoolClass.subjectId
+                    AppSession.selectedSubjectName = schoolClass.subjectName
+                }.onFailure { toast(it.message ?: "Không tải được thông tin lớp") }
+            }
+        }
 
         studentAdapter = InfoAdapter(emptyList()) { item ->
             AppSession.selectedStudentId = item.id
@@ -51,6 +70,9 @@ class AddStudentsFragment : Fragment() {
         }
         addButton.setOnClickListener {
             (requireActivity() as MainActivity).showFragment(ManualStudentFragment())
+        }
+        assignButton.setOnClickListener {
+            (requireActivity() as MainActivity).showFragment(AssignTeacherFragment())
         }
         view.findViewById<EditText>(R.id.edtStudentSearch).doAfterTextChanged { editable ->
             val keyword = editable.toString().trim()

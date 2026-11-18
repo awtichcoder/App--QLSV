@@ -3,6 +3,7 @@ package com.deliveryapp.project_qlsv_v2.data.model
 object Roles {
     const val ADMIN = "ADMIN"
     const val TEACHER = "TEACHER"
+    const val STUDENT = "STUDENT"
 }
 
 object AccountStatus {
@@ -19,7 +20,17 @@ data class UserProfile(
     var role: String = Roles.TEACHER,
     var status: String = AccountStatus.PENDING,
     var teacherCode: String = "",
+    var studentId: String = "",
+    var facultyId: String = "",
     var department: String = "Công nghệ thông tin",
+    var createdAt: Long = 0L
+)
+
+data class Faculty(
+    var facultyId: String = "",
+    var facultyCode: String = "",
+    var facultyName: String = "",
+    var status: String = "ACTIVE",
     var createdAt: Long = 0L
 )
 
@@ -29,6 +40,17 @@ data class SchoolClass(
     var className: String = "",
     var cohort: String = "",
     var semester: String = "",
+    var academicYear: String = "",
+    var facultyId: String = "",
+    var subjectId: String = "",
+    var subjectName: String = "",
+    var teacherUid: String = "",
+    var teacherName: String = "",
+    var dayOfWeek: String = "",
+    var studyPeriod: String = "",
+    var room: String = "",
+    var startWeek: Int = 1,
+    var endWeek: Int = 20,
     var department: String = "",
     var status: String = "ACTIVE",
     var createdAt: Long = 0L
@@ -43,8 +65,12 @@ data class Student(
     var email: String = "",
     var phone: String = "",
     var address: String = "",
+    var facultyId: String = "",
+    var major: String = "",
+    var accountUid: String = "",
     var classId: String = "",
     var classIds: List<String> = emptyList(),
+    var teacherUids: List<String> = emptyList(),
     var status: String = "ACTIVE",
     var createdAt: Long = 0L
 )
@@ -61,7 +87,22 @@ data class Subject(
     var subjectId: String = "",
     var subjectCode: String = "",
     var subjectName: String = "",
-    var credits: Int = 3
+    var facultyId: String = "",
+    var credits: Int = 3,
+    var processWeight: Int = 20,
+    var midtermWeight: Int = 30,
+    var finalWeight: Int = 50
+)
+
+data class ProvisionedAccount(
+    var accountId: String = "",
+    var studentId: String = "",
+    var studentName: String = "",
+    var classId: String = "",
+    var batchId: String = "",
+    var email: String = "",
+    var initialPassword: String = "",
+    var createdAt: Long = 0L
 )
 
 data class TeachingAssignment(
@@ -100,6 +141,11 @@ data class StudentResult(
     val subjectCode: String = "",
     val subjectName: String = "",
     val teacherName: String = "",
+    val semester: String = "",
+    val credits: Int = 0,
+    val processScore: Double = 0.0,
+    val midtermScore: Double = 0.0,
+    val finalScore: Double = 0.0,
     val averageScore: Double = 0.0
 )
 
@@ -108,12 +154,31 @@ data class TeacherPerformance(
     val averageScore: Double = 0.0
 )
 
+data class ClassPerformance(
+    val classId: String = "",
+    val classCode: String = "",
+    val subjectName: String = "",
+    val studentCount: Int = 0,
+    val averageScore: Double = 0.0,
+    val passPercent: Int = 0
+)
+
 data class StatisticsSummary(
     val gradeCount: Int = 0,
+    val studentCount: Int = 0,
     val overallAverage: Double = 0.0,
+    val passPercent: Int = 0,
+    val failPercent: Int = 0,
     val weakPercent: Int = 0,
     val averagePercent: Int = 0,
     val goodPercent: Int = 0,
     val excellentPercent: Int = 0,
-    val topTeachers: List<TeacherPerformance> = emptyList()
+    val topTeachers: List<TeacherPerformance> = emptyList(),
+    val classPerformances: List<ClassPerformance> = emptyList()
+)
+
+data class StatisticsFilterOption(
+    val label: String = "Toàn hệ thống",
+    val type: String = "ALL",
+    val id: String = ""
 )

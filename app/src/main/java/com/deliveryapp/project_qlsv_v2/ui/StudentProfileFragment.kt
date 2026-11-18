@@ -20,6 +20,11 @@ class StudentProfileFragment : Fragment() {
     override fun onViewCreated(view: View, state: Bundle?) {
         view.findViewById<View>(R.id.btnBack).setOnClickListener { parentFragmentManager.popBackStack() }
         val studentId = AppSession.selectedStudentId.orEmpty()
+        val readOnly = arguments?.getBoolean(ARG_READ_ONLY) == true
+        if (readOnly) {
+            view.findViewById<View>(R.id.btnEditStudent).visibility = View.GONE
+            view.findViewById<View>(R.id.btnDeleteStudent).visibility = View.GONE
+        }
         view.findViewById<View>(R.id.btnEditStudent).setOnClickListener {
             (requireActivity() as MainActivity).showFragment(ManualStudentFragment.newInstance(studentId))
         }
@@ -37,16 +42,34 @@ class StudentProfileFragment : Fragment() {
                     "Ngày sinh: ${student.dateOfBirth.ifBlank { "Chưa cập nhật" }}\n\n" +
                     "Giới tính: ${student.gender.ifBlank { "Chưa cập nhật" }}\n\n" +
                     "Email: ${student.email.ifBlank { "Chưa cập nhật" }}\n\n" +
-                    "Điện thoại: ${student.phone.ifBlank { "Chưa cập nhật" }}"
+                    "Điện thoại: ${student.phone.ifBlank { "Chưa cập nhật" }}\n\n" +
+                    "Địa chỉ: ${student.address.ifBlank { "Chưa cập nhật" }}"
+                var facultyName = student.facultyId.ifBlank { "Chưa cập nhật" }
+                var loadedResults: List<com.deliveryapp.project_qlsv_v2.data.model.StudentResult>? = null
+                fun renderAcademicInfo() {
+                    val results = loadedResults ?: return
+                    val average = results.map { it.averageScore }.takeIf { it.isNotEmpty() }?.average()
+                    view.findViewById<TextView>(R.id.tvStudentAcademicInfo).text =
+                        "Khoa: $facultyName\n\n" +
+                        "Ngành: ${student.major.ifBlank { "Chưa cập nhật" }}\n\n" +
+                        "Lớp: ${student.enrolledClassIds().joinToString(", ")}\n\n" +
+                        "Trạng thái: ${if (student.status == "ACTIVE") "Đang học" else student.status}\n\n" +
+                        "Số môn đã có điểm: ${results.size}\n\n" +
+                        "Điểm trung bình: ${average?.let(::formatScore) ?: "Chưa có"}"
+                }
+                FirebaseRepository.loadFaculties { facultyResult ->
+                    if (!isAdded) return@loadFaculties
+                    facultyResult.onSuccess { faculties ->
+                        facultyName = faculties.firstOrNull { it.facultyId == student.facultyId }
+                            ?.facultyName ?: facultyName
+                    }
+                    renderAcademicInfo()
+                }
                 FirebaseRepository.loadStudentResults(student.studentId) { gradesResult ->
                     if (!isAdded) return@loadStudentResults
                     gradesResult.onSuccess { results ->
-                        val average = results.map { it.averageScore }.takeIf { it.isNotEmpty() }?.average()
-                        view.findViewById<TextView>(R.id.tvStudentAcademicInfo).text =
-                            "Lớp: ${student.enrolledClassIds().joinToString(", ")}\n\n" +
-                            "Trạng thái: ${if (student.status == "ACTIVE") "Đang học" else student.status}\n\n" +
-                            "Số môn đã có điểm: ${results.size}\n\n" +
-                            "Điểm trung bình: ${average?.let(::formatScore) ?: "Chưa có"}"
+                        loadedResults = results
+                        renderAcademicInfo()
                     }.onFailure { toast(it.message ?: "Không tải được kết quả") }
                 }
             }.onFailure { toast(it.message ?: "Không tải được hồ sơ sinh viên") }
@@ -81,4 +104,11 @@ class StudentProfileFragment : Fragment() {
 
     private fun toast(message: String) =
         Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
+
+    companion object {
+        private const val ARG_READ_ONLY = "readOnly"
+        fun newInstance(readOnly: Boolean) = StudentProfileFragment().apply {
+            arguments = Bundle().apply { putBoolean(ARG_READ_ONLY, readOnly) }
+        }
+    }
 }

@@ -1,6 +1,6 @@
 # App Quản Lý Sinh Viên
 
-Ứng dụng Android phục vụ học tập môn Lập trình Mobile. Project sử dụng
+Ứng dụng Android quản lý đào tạo theo mô hình đại học. Project sử dụng
 Kotlin, Fragment, XML Layout, RecyclerView, Firebase Authentication và Cloud
 Firestore để thực hiện quy trình quản lý sinh viên.
 
@@ -8,23 +8,40 @@ Firestore để thực hiện quy trình quản lý sinh viên.
 
 ### Quản trị viên
 
+- Quản lý phân cấp **Khoa → Môn học → Lớp học phần**.
+- Thiết lập trọng số điểm, lịch học, ca học, phòng học và khoảng tuần diễn ra.
+- Kiểm tra trùng lịch phòng và trùng lịch giảng viên theo các tuần thực sự giao nhau.
 - Xem tổng quan số lượng sinh viên, giảng viên, lớp và môn học.
-- Quản lý tài khoản và vai trò.
+- Quản lý tài khoản và vai trò: thêm Giảng viên, sửa hồ sơ, duyệt, khóa/mở
+  khóa và xóa quyền truy cập mà không đổi chéo vai trò.
 - Tạo lớp học mới.
-- Sửa lớp và xóa lớp chưa có sinh viên/phân công.
-- Thêm sinh viên bằng file CSV UTF-8 hoặc nhập từng sinh viên.
+- Sửa lớp; khi xóa lớp, hệ thống dọn phân công và bảng điểm liên quan, đồng thời
+  chỉ xóa sinh viên nếu sinh viên không còn tham gia lớp nào khác.
+- Thêm sinh viên bằng file CSV UTF-8, XLSX hoặc nhập từng sinh viên.
+- Tự sinh email/mật khẩu đăng nhập cho sinh viên mà không làm mất phiên Admin.
+- Tra cứu, lọc sinh viên theo khóa/lớp/mức điểm và xuất danh sách sinh viên Excel.
+- Lọc theo lớp/đợt tạo và xuất danh sách tài khoản sinh viên đã cấp.
 - Sửa sinh viên và xóa sinh viên chưa có điểm.
 - Kiểm tra dữ liệu sinh viên trước khi phân công.
 - Chọn ngày sinh, giới tính và khoa/bộ môn từ dữ liệu hợp lệ.
 - Phân công giảng viên theo lớp và môn học.
-- Xem hồ sơ, kết quả học tập và thống kê.
+- Xem hồ sơ, kết quả học tập và thống kê số sinh viên, tỷ lệ đạt/rớt, phân loại.
 
 ### Giảng viên
 
 - Đăng nhập và đăng ký tài khoản giảng viên.
 - Xem lớp và môn học phụ trách.
-- Tìm kiếm sinh viên.
-- Nhập và lưu điểm trong RecyclerView.
+- Xem thời khóa biểu giảng dạy theo học kỳ và tuần.
+- Tìm kiếm sinh viên, thống kê theo từng môn/lớp và so sánh kết quả giữa các lớp phụ trách.
+- Nhập, cập nhật và xóa điểm trong RecyclerView theo trọng số từng môn học.
+- Cập nhật hồ sơ, đổi mật khẩu và xem thống kê các lớp mình phụ trách.
+
+### Sinh viên
+
+- Đăng nhập bằng tài khoản được hệ thống cấp.
+- Xem thời khóa biểu cá nhân và các lớp học phần đang tham gia.
+- Xem điểm thành phần, điểm tổng kết, GPA và CPA.
+- Cập nhật số điện thoại, địa chỉ và đổi mật khẩu.
 
 ## Quy trình quản trị
 
@@ -33,11 +50,11 @@ Tạo lớp
    ↓
 Chọn cách thêm sinh viên
    ↓
-Tải file CSV UTF-8 hoặc nhập từng sinh viên
+Tải file CSV UTF-8/XLSX hoặc nhập từng sinh viên
    ↓
 Kiểm tra dữ liệu hợp lệ
-   ↓
-Phân công giảng viên
+    ↓
+Phân công giảng viên và xếp lịch
 ```
 
 ## Công nghệ sử dụng
@@ -122,9 +139,8 @@ firebase deploy --only firestore:rules
 ```text
 app/src/main/
 ├── java/com/deliveryapp/project_qlsv_v2/
-│   ├── data/           # Firebase Repository, session và model nghiệp vụ
+│   ├── data/           # Firebase Repository, session, xử lý XLSX và model nghiệp vụ
 │   ├── adapter/        # Adapter của RecyclerView
-│   ├── model/          # Các data class dùng cho giao diện
 │   ├── ui/             # Fragment và xử lý màn hình
 │   └── MainActivity.kt
 └── res/
@@ -139,7 +155,8 @@ app/src/main/
 Fragment → FirebaseRepository → Authentication / Cloud Firestore
     ↓                                ↓
 Adapter + RecyclerView       users, classes, students,
-                             subjects, teachingAssignments, grades
+                             faculties, subjects, classes, students,
+                             teachingAssignments, grades, provisionedAccounts
 ```
 
 Ví dụ `AccountsFragment` lắng nghe collection `users` có trạng thái `PENDING`,
@@ -169,6 +186,9 @@ item.badge    → tvBadge
 - `screen_student_results.xml`
 - `screen_statistics.xml`
 - `screen_gradebook.xml`
+- `screen_student_dashboard.xml`
+- `screen_teacher_profile.xml`
+- `screen_timetable.xml`
 
 ## Trạng thái project
 
@@ -181,10 +201,15 @@ item.badge    → tvBadge
   Android Lint có 0 lỗi.
 - APK đã được cài và mở trên emulator Android 16; màn đăng nhập, màn đăng ký và
   điều hướng quay lại đã smoke-test không crash.
-- Nhập CSV UTF-8 đã kết nối Firestore, có kiểm tra mã trùng trong file và trên
-  hệ thống. File `.xlsx` cần lưu thành CSV UTF-8 trước khi chọn.
-- Sổ điểm giảng viên nhập đủ ba thành phần: quá trình 20%, giữa kỳ 30% và cuối
-  kỳ 50%; Backend lưu từng thành phần và tự tính điểm trung bình có trọng số.
+- Nhập CSV UTF-8 và `.xlsx` đã kết nối Firestore, có kiểm tra mã trùng trong
+  file và trên hệ thống; danh sách tài khoản sinh viên có thể xuất thành `.xlsx`.
+- Một sinh viên có thể tham gia nhiều lớp học phần. Quyền đọc danh sách sinh
+  viên của giảng viên được đồng bộ theo đúng các lớp đã phân công.
+- Admin tìm sinh viên theo MSSV, tên, Khoa/Ngành, lớp và lọc theo mức điểm.
+- Bộ smoke-test Firebase thật kiểm tra Authentication, phân quyền ba vai trò,
+  duyệt/sửa Giảng viên, dữ liệu cấp phát, lớp và điểm; dữ liệu thử được tự dọn.
+- Sổ điểm nhập đủ ba thành phần; Admin cấu hình trọng số từng môn (mặc định
+  20%–30%–50%), Backend lưu từng thành phần và tự tính trung bình, GPA/CPA.
 
 ## Tài liệu thiết kế
 

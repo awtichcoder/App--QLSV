@@ -11,6 +11,7 @@ import android.widget.AdapterView
 import android.widget.Spinner
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
+import androidx.appcompat.app.AlertDialog
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.deliveryapp.project_qlsv_v2.R
@@ -33,7 +34,36 @@ class GradebookFragment : Fragment() {
         inflater.inflate(R.layout.screen_gradebook, container, false)
 
     override fun onViewCreated(view: View, state: Bundle?) {
-        val gradeAdapter = GradeAdapter(emptyList())
+        val adminMode = arguments?.getBoolean(ARG_ADMIN_MODE) == true
+        if (adminMode) {
+            view.findViewById<View>(R.id.layoutTeacherActions).visibility = View.GONE
+        }
+        view.findViewById<View>(R.id.btnTeacherSchedule).setOnClickListener {
+            (requireActivity() as MainActivity).showFragment(TimetableFragment.newInstance(true))
+        }
+        view.findViewById<View>(R.id.btnTeacherProfile).setOnClickListener {
+            (requireActivity() as MainActivity).showFragment(TeacherProfileFragment())
+        }
+        view.findViewById<View>(R.id.btnTeacherStatistics).setOnClickListener {
+            (requireActivity() as MainActivity).showFragment(StatisticsFragment.newInstance(true))
+        }
+        lateinit var gradeAdapter: GradeAdapter
+        gradeAdapter = GradeAdapter(emptyList()) { item ->
+            AlertDialog.Builder(requireContext())
+                .setTitle("Xóa điểm ${item.name}?")
+                .setMessage("Nhấn giữ sinh viên dùng để xóa toàn bộ điểm của sinh viên trong lớp học phần này.")
+                .setNegativeButton("Hủy", null)
+                .setPositiveButton("Xóa điểm") { _, _ ->
+                    FirebaseRepository.deleteGrade(item.studentId) { result ->
+                        if (!isAdded) return@deleteGrade
+                        result.onSuccess {
+                            currentAssignmentId = null
+                            assignmentsRefresh(view, gradeAdapter)
+                            toast("Đã xóa điểm của ${item.name}")
+                        }.onFailure { toast(it.message ?: "Không thể xóa điểm") }
+                    }
+                }.show()
+        }
         view.findViewById<RecyclerView>(R.id.rvGrades).apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = gradeAdapter
@@ -80,15 +110,14 @@ class GradebookFragment : Fragment() {
 
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
-        assignmentRegistration = FirebaseRepository.observeTeacherAssignments(
-            onChange = { updatedAssignments ->
-                if (!isAdded) return@observeTeacherAssignments
+        val onAssignmentsChanged: (List<TeachingAssignment>) -> Unit = assignmentsChanged@{ updatedAssignments ->
+                if (!isAdded) return@assignmentsChanged
                 assignments = updatedAssignments
                 if (assignments.isEmpty()) {
                     currentAssignmentId = null
                     allStudents = emptyList()
                     gradeAdapter.resetList(emptyList())
-                    return@observeTeacherAssignments
+                    return@assignmentsChanged
                 }
                 val labels = assignments.map {
                     "${it.classCode} • ${it.subjectName} • ${it.semester}"
@@ -104,9 +133,24 @@ class GradebookFragment : Fragment() {
                     it.assignmentId == AppSession.selectedAssignmentId
                 }.takeIf { it >= 0 } ?: 0
                 assignmentSpinner.setSelection(selectedIndex)
-            },
-            onError = { toast(it.message ?: "Không tải được danh sách phân công") }
-        )
+            }
+        val onAssignmentsError: (Exception) -> Unit = {
+            toast(it.message ?: "Không tải được danh sách phân công")
+        }
+        assignmentRegistration = if (adminMode) {
+            FirebaseRepository.observeAllAssignments(onAssignmentsChanged, onAssignmentsError)
+        } else {
+            FirebaseRepository.observeTeacherAssignments(onAssignmentsChanged, onAssignmentsError)
+        }
+    }
+
+    private fun assignmentsRefresh(view: View, gradeAdapter: GradeAdapter) {
+        val assignmentId = AppSession.selectedAssignmentId.orEmpty()
+        if (assignmentId.isBlank()) return
+        FirebaseRepository.loadAssignment(assignmentId) { result ->
+            if (!isAdded) return@loadAssignment
+            result.onSuccess { showAssignment(view, gradeAdapter, it) }
+        }
     }
 
     private fun showAssignment(
@@ -124,6 +168,14 @@ class GradebookFragment : Fragment() {
         view.findViewById<TextView>(R.id.tvGradeClass).text = assignment.classCode
         view.findViewById<TextView>(R.id.tvGradeSemester).text =
             "${assignment.semester}\n${assignment.academicYear}"
+        FirebaseRepository.loadSubject(assignment.subjectId) { result ->
+            if (!isAdded || currentAssignmentId != assignment.assignmentId) return@loadSubject
+            result.onSuccess { subject ->
+                view.findViewById<TextView>(R.id.tvProcessWeight).text = "QT ${subject.processWeight}%"
+                view.findViewById<TextView>(R.id.tvMidtermWeight).text = "GK ${subject.midtermWeight}%"
+                view.findViewById<TextView>(R.id.tvFinalWeight).text = "CK ${subject.finalWeight}%"
+            }
+        }
         studentRegistration?.remove()
         studentRegistration = FirebaseRepository.observeStudents(
             assignment.classId,
@@ -171,4 +223,11 @@ class GradebookFragment : Fragment() {
 
     private fun toast(message: String) =
         Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
+
+    companion object {
+        private const val ARG_ADMIN_MODE = "adminMode"
+        fun newInstance(adminMode: Boolean) = GradebookFragment().apply {
+            arguments = Bundle().apply { putBoolean(ARG_ADMIN_MODE, adminMode) }
+        }
+    }
 }
