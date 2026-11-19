@@ -16,7 +16,7 @@
             android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
         <EditText android:id="@+id/edtLoginEmail" android:layout_width="match_parent"
             android:layout_height="52dp" android:layout_marginTop="8dp" android:background="@drawable/bg_input"
-            android:hint="Email quản trị viên hoặc giảng viên" android:inputType="textEmailAddress"
+            android:hint="Email đăng nhập" android:inputType="textEmailAddress"
             android:paddingStart="14dp" android:paddingEnd="14dp" android:textColor="@color/black"
             android:textColorHint="@color/text_secondary" android:textSize="14sp" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"

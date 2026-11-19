@@ -565,15 +565,8 @@ object FirebaseRepository {
             if (document.exists()) {
                 callback(Result.failure(IllegalArgumentException("Mã lớp $id đã tồn tại")))
             } else if (scheduleTask.result.documents.any { existing ->
-                    existing.getString("dayOfWeek") == schoolClass.dayOfWeek &&
-                        existing.getString("studyPeriod") == schoolClass.studyPeriod &&
-                        existing.getString("room")?.equals(schoolClass.room, true) == true &&
-                        AcademicCalculator.weekRangesOverlap(
-                            (existing.getLong("startWeek") ?: 1L).toInt(),
-                            (existing.getLong("endWeek") ?: 20L).toInt(),
-                            schoolClass.startWeek,
-                            schoolClass.endWeek
-                        )
+                    existing.collidesWith(schoolClass) &&
+                        existing.getString("room")?.trim()?.equals(schoolClass.room.trim(), true) == true
                 }) {
                 callback(Result.failure(IllegalArgumentException("Phòng ${schoolClass.room} đã có lớp vào ${schoolClass.dayOfWeek} ${schoolClass.studyPeriod}")))
             } else {
@@ -589,6 +582,17 @@ object FirebaseRepository {
             }
         }.addOnFailureListener { callback(Result.failure(it)) }
     }
+
+    /** Cùng thứ, ca học giao nhau và các tuần học giao nhau (chưa xét phòng/giảng viên). */
+    private fun DocumentSnapshot.collidesWith(target: SchoolClass): Boolean =
+        AcademicCalculator.sameDay(getString("dayOfWeek").orEmpty(), target.dayOfWeek) &&
+            AcademicCalculator.studyPeriodsOverlap(getString("studyPeriod").orEmpty(), target.studyPeriod) &&
+            AcademicCalculator.weekRangesOverlap(
+                (getLong("startWeek") ?: 1L).toInt(),
+                (getLong("endWeek") ?: ScheduleOptions.DEFAULT_MAX_WEEK.toLong()).toInt(),
+                target.startWeek,
+                target.endWeek
+            )
 
     fun loadClass(classId: String, callback: (Result<SchoolClass>) -> Unit) {
         if (classId.isBlank()) {
@@ -638,17 +642,10 @@ object FirebaseRepository {
                     }
                     val teacherUid = document.getString("teacherUid").orEmpty()
                     fun overlaps(existing: DocumentSnapshot): Boolean =
-                        existing.id != id &&
-                            existing.getString("dayOfWeek") == schoolClass.dayOfWeek &&
-                            existing.getString("studyPeriod") == schoolClass.studyPeriod &&
-                            AcademicCalculator.weekRangesOverlap(
-                                (existing.getLong("startWeek") ?: 1L).toInt(),
-                                (existing.getLong("endWeek") ?: 20L).toInt(),
-                                schoolClass.startWeek,
-                                schoolClass.endWeek
-                            )
+                        existing.id != id && existing.collidesWith(schoolClass)
                     val roomConflict = classesTask.result.documents.any { existing ->
-                        overlaps(existing) && existing.getString("room")?.equals(schoolClass.room, true) == true
+                        overlaps(existing) &&
+                            existing.getString("room")?.trim()?.equals(schoolClass.room.trim(), true) == true
                     }
                     val teacherConflict = teacherUid.isNotBlank() && classesTask.result.documents.any { existing ->
                         overlaps(existing) && existing.getString("teacherUid") == teacherUid
@@ -1190,6 +1187,55 @@ object FirebaseRepository {
         }
     }
 
+    /** Đưa sinh viên đã có hồ sơ vào thêm một lớp học phần (không tạo tài khoản mới). */
+    fun enrollExistingStudents(
+        classId: String,
+        studentIds: List<String>,
+        callback: (Result<Int>) -> Unit
+    ) {
+        if (classId.isBlank() || studentIds.isEmpty()) {
+            callback(Result.failure(IllegalArgumentException("Hãy chọn lớp và ít nhất một sinh viên")))
+            return
+        }
+        if (studentIds.size > 400) {
+            callback(Result.failure(IllegalArgumentException("Mỗi lần chỉ thêm tối đa 400 sinh viên")))
+            return
+        }
+        val references = studentIds.map { db.collection(STUDENTS).document(it) }
+        val lookups = references.map { it.get() }
+        Tasks.whenAllComplete(lookups).addOnSuccessListener { completed ->
+            val failed = completed.firstOrNull { !it.isSuccessful }
+            if (failed != null) {
+                callback(Result.failure(failed.exception ?: IllegalStateException("Không đọc được sinh viên")))
+                return@addOnSuccessListener
+            }
+            val batch = db.batch()
+            var added = 0
+            lookups.forEachIndexed { index, task ->
+                val student = task.result.toObject(Student::class.java) ?: return@forEachIndexed
+                if (student.isEnrolledIn(classId)) return@forEachIndexed
+                batch.update(
+                    references[index],
+                    mapOf(
+                        "classId" to student.classId.ifBlank { classId },
+                        "classIds" to (student.enrolledClassIds() + classId).distinct()
+                    )
+                )
+                added++
+            }
+            if (added == 0) {
+                callback(Result.failure(IllegalArgumentException("Các sinh viên đã chọn đều đã có trong lớp")))
+                return@addOnSuccessListener
+            }
+            batch.commit().addOnSuccessListener {
+                refreshStudentTeacherAccess { refreshResult ->
+                    refreshResult.onSuccess { callback(Result.success(added)) }
+                        .onFailure { callback(Result.failure(it)) }
+                }
+            }.addOnFailureListener { callback(Result.failure(it)) }
+        }.addOnFailureListener { callback(Result.failure(it)) }
+    }
+
     fun observeStudents(
         classId: String?,
         onChange: (List<Student>) -> Unit,
@@ -1233,10 +1279,12 @@ object FirebaseRepository {
             .addOnFailureListener { callback(Result.failure(it)) }
     }
 
+    /**
+     * Phân công (hoặc đổi) giảng viên cho lớp đang chọn. Môn học lấy từ chính lớp học phần,
+     * tuyệt đối không ghi đè dữ liệu môn (số tín chỉ, trọng số điểm).
+     */
     fun createAssignment(
         teacherUid: String,
-        subjectCode: String,
-        subjectName: String,
         callback: (Result<TeachingAssignment>) -> Unit
     ) {
         val classId = AppSession.selectedClassId
@@ -1244,9 +1292,8 @@ object FirebaseRepository {
             callback(Result.failure(IllegalStateException("Hãy tạo hoặc chọn lớp trước")))
             return
         }
-        val normalizedSubjectCode = subjectCode.trim().uppercase()
-        if (teacherUid.isBlank() || normalizedSubjectCode.isBlank() || subjectName.isBlank()) {
-            callback(Result.failure(IllegalArgumentException("Hãy chọn giảng viên và nhập đủ môn học")))
+        if (teacherUid.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Hãy chọn một giảng viên đã được duyệt")))
             return
         }
         db.collection(USERS).document(teacherUid).get()
@@ -1258,53 +1305,41 @@ object FirebaseRepository {
                 }
                 db.collection(CLASSES).document(classId).get().addOnSuccessListener classLookup@{ classDoc ->
                     val schoolClass = classDoc.toObject(SchoolClass::class.java)
-                    if (schoolClass == null) {
-                        callback(Result.failure(IllegalStateException("Không tìm thấy lớp $classId")))
+                    if (schoolClass == null || schoolClass.subjectId.isBlank()) {
+                        callback(Result.failure(IllegalStateException("Không tìm thấy lớp hoặc môn học của lớp $classId")))
                         return@classLookup
                     }
                     val assignmentRef = db.collection(ASSIGNMENTS)
-                        .document("${classId}_${normalizedSubjectCode}")
+                        .document("${classId}_${schoolClass.subjectId}")
                     val assignment = TeachingAssignment(
                         assignmentId = assignmentRef.id,
                         teacherUid = teacherUid,
                         teacherName = teacher.fullName,
                         classId = classId,
                         classCode = schoolClass.classCode,
-                        subjectId = normalizedSubjectCode,
-                        subjectName = subjectName.trim(),
+                        subjectId = schoolClass.subjectId,
+                        subjectName = schoolClass.subjectName,
                         semester = schoolClass.semester,
+                        academicYear = schoolClass.academicYear
+                            .ifBlank { ScheduleOptions.academicYearOf(schoolClass.semester) },
                         createdAt = System.currentTimeMillis()
                     )
                     db.collection(CLASSES).whereEqualTo("teacherUid", teacherUid).get()
                         .addOnSuccessListener { teacherClasses ->
                             val conflict = teacherClasses.documents.any { existing ->
-                                existing.id != classId &&
-                                    existing.getString("dayOfWeek") == schoolClass.dayOfWeek &&
-                                    existing.getString("studyPeriod") == schoolClass.studyPeriod &&
-                                    AcademicCalculator.weekRangesOverlap(
-                                        (existing.getLong("startWeek") ?: 1L).toInt(),
-                                        (existing.getLong("endWeek") ?: 20L).toInt(),
-                                        schoolClass.startWeek,
-                                        schoolClass.endWeek
-                                    )
+                                existing.id != classId && existing.collidesWith(schoolClass)
                             }
                             if (conflict) {
-                                callback(Result.failure(IllegalArgumentException("Giảng viên đã có lịch vào ${schoolClass.dayOfWeek} ${schoolClass.studyPeriod}")))
+                                callback(Result.failure(IllegalArgumentException(
+                                    "Giảng viên đã có lịch dạy trùng vào ${schoolClass.dayOfWeek} ${schoolClass.studyPeriod}"
+                                )))
                                 return@addOnSuccessListener
                             }
                             val batch = db.batch()
-                            batch.set(db.collection(SUBJECTS).document(normalizedSubjectCode), mapOf(
-                                "subjectId" to normalizedSubjectCode,
-                                "subjectCode" to normalizedSubjectCode,
-                                "subjectName" to subjectName.trim(),
-                                "credits" to 3
-                            ), SetOptions.merge())
                             batch.set(assignmentRef, assignment)
                             batch.update(
                                 db.collection(CLASSES).document(classId),
                                 mapOf(
-                                    "subjectId" to normalizedSubjectCode,
-                                    "subjectName" to subjectName.trim(),
                                     "teacherUid" to teacherUid,
                                     "teacherName" to teacher.fullName
                                 )
@@ -1562,19 +1597,6 @@ object FirebaseRepository {
             .addOnFailureListener { callback(Result.failure(it)) }
     }
 
-    fun hasAssignmentForClass(classId: String, callback: (Result<Boolean>) -> Unit) {
-        if (classId.isBlank()) {
-            callback(Result.failure(IllegalArgumentException("Chưa chọn lớp")))
-            return
-        }
-        db.collection(ASSIGNMENTS)
-            .whereEqualTo("classId", classId)
-            .limit(1)
-            .get()
-            .addOnSuccessListener { callback(Result.success(!it.isEmpty)) }
-            .addOnFailureListener { callback(Result.failure(it)) }
-    }
-
     fun loadGradeCoverage(callback: (Result<Pair<Int, Int>>) -> Unit) {
         db.collection(STUDENTS).get().addOnSuccessListener { studentSnapshot ->
             db.collection(GRADES).get().addOnSuccessListener { gradeSnapshot ->
@@ -1731,9 +1753,6 @@ object FirebaseRepository {
                 callback(Result.success(options))
             }.addOnFailureListener { callback(Result.failure(it)) }
     }
-
-    fun loadTeacherStatistics(callback: (Result<StatisticsSummary>) -> Unit) =
-        loadTeacherStatisticsFiltered(StatisticsFilterOption(), callback)
 
     fun loadTeacherStatisticsFiltered(
         option: StatisticsFilterOption,

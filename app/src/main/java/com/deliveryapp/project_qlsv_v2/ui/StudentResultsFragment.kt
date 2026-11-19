@@ -85,7 +85,8 @@ class StudentResultsFragment : Fragment() {
         avatar = item.subjectCode.take(2).ifBlank { "MH" },
         title = item.subjectName,
         subtitle = "${item.credits} tín chỉ • QT ${formatScore(item.processScore)} • GK ${formatScore(item.midtermScore)} • CK ${formatScore(item.finalScore)}\nGV ${item.teacherName.ifBlank { "Chưa cập nhật" }}",
-        badge = formatScore(item.averageScore)
+        badge = "${formatScore(item.averageScore)}\n${if (AcademicCalculator.isPassed(item.averageScore)) "Đạt" else "Học lại"}",
+        badgeColorRes = if (AcademicCalculator.isPassed(item.averageScore)) R.color.green_600 else R.color.red_600
     )
 
     private fun toast(message: String) =

@@ -51,7 +51,7 @@ class GradebookFragment : Fragment() {
         gradeAdapter = GradeAdapter(emptyList()) { item ->
             AlertDialog.Builder(requireContext())
                 .setTitle("Xóa điểm ${item.name}?")
-                .setMessage("Nhấn giữ sinh viên dùng để xóa toàn bộ điểm của sinh viên trong lớp học phần này.")
+                .setMessage("Toàn bộ điểm thành phần và điểm tổng kết của sinh viên trong lớp học phần này sẽ bị xóa.")
                 .setNegativeButton("Hủy", null)
                 .setPositiveButton("Xóa điểm") { _, _ ->
                     FirebaseRepository.deleteGrade(item.studentId) { result ->
@@ -75,7 +75,11 @@ class GradebookFragment : Fragment() {
                 else allStudents.filter { it.name.contains(keyword, true) || it.codeAndAverage.contains(keyword, true) }
             )
         }
-        view.findViewById<View>(R.id.btnBack).setOnClickListener { parentFragmentManager.popBackStack() }
+        // Màn chủ của giảng viên không có màn phía trước, nên chỉ Admin mới cần nút quay lại.
+        view.findViewById<View>(R.id.btnBack).apply {
+            visibility = if (adminMode) View.VISIBLE else View.INVISIBLE
+            setOnClickListener { parentFragmentManager.popBackStack() }
+        }
         view.findViewById<View>(R.id.btnLogout).setOnClickListener {
             FirebaseRepository.signOut()
             (requireActivity() as MainActivity).showRootFragment(LoginFragment())
@@ -194,7 +198,8 @@ class GradebookFragment : Fragment() {
                                 processScore = grade?.processScore?.let(::formatScore).orEmpty(),
                                 midtermScore = grade?.midtermScore?.let(::formatScore).orEmpty(),
                                 finalScore = grade?.finalScore?.let(::formatScore).orEmpty(),
-                                studentId = student.studentId
+                                studentId = student.studentId,
+                                hasSavedGrade = grade != null
                             )
                         }
                         view.findViewById<TextView>(R.id.tvGradeClass).text =

@@ -22,10 +22,11 @@ class StatisticsFragment : Fragment() {
         inflater.inflate(R.layout.screen_statistics, container, false)
     override fun onViewCreated(view: View, state: Bundle?) {
         view.findViewById<View>(R.id.btnBack).setOnClickListener { parentFragmentManager.popBackStack() }
-        view.findViewById<View>(R.id.btnExportReport).setOnClickListener {
-            loadStatistics(view)
-        }
         val teacherMode = arguments?.getBoolean(ARG_TEACHER_MODE) == true
+        // Bảng xếp hạng giảng viên chỉ có ý nghĩa với Admin; giảng viên chỉ thấy lớp của mình.
+        listOf(R.id.tvTopTeacherTitle, R.id.tvTopTeacher1, R.id.tvTopTeacher2, R.id.tvTopTeacher3).forEach {
+            view.findViewById<View>(it).visibility = if (teacherMode) View.GONE else View.VISIBLE
+        }
         view.findViewById<View>(R.id.tvClassComparisonTitle).visibility =
             if (teacherMode) View.VISIBLE else View.GONE
         view.findViewById<View>(R.id.layoutClassComparison).visibility =
@@ -97,6 +98,10 @@ class StatisticsFragment : Fragment() {
         view.findViewById<TextView>(R.id.tvAveragePercent).text = "TB\n${summary.averagePercent}%"
         view.findViewById<TextView>(R.id.tvGoodPercent).text = "Khá\n${summary.goodPercent}%"
         view.findViewById<TextView>(R.id.tvExcellentPercent).text = "Giỏi\n${summary.excellentPercent}%"
+        if (arguments?.getBoolean(ARG_TEACHER_MODE) == true) {
+            renderClassComparison(view, summary)
+            return
+        }
         val teacherViews = listOf(
             view.findViewById<TextView>(R.id.tvTopTeacher1),
             view.findViewById<TextView>(R.id.tvTopTeacher2),

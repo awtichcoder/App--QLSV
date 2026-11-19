@@ -11,7 +11,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.fragment.app.Fragment
-import com.deliveryapp.project_qlsv_v2.MainActivity
 import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.data.AppSession
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
@@ -47,16 +46,6 @@ class ImportStudentsFragment : Fragment() {
                     assignedTeacherUid = schoolClass.teacherUid
                 }
             }
-            FirebaseRepository.hasAssignmentForClass(classId) { result ->
-                if (!isAdded) return@hasAssignmentForClass
-                result.onSuccess { hasAssignment ->
-                    continueButton.text = if (hasAssignment) {
-                        "Lưu & quay lại danh sách sinh viên"
-                    } else {
-                        "Lưu dữ liệu & phân công  →"
-                    }
-                }
-            }
         }
         view.findViewById<View>(R.id.btnBack).setOnClickListener { parentFragmentManager.popBackStack() }
         view.findViewById<View>(R.id.btnChooseFile).setOnClickListener {
@@ -80,18 +69,9 @@ class ImportStudentsFragment : Fragment() {
         }
     }
 
+    /** Màn danh sách sinh viên của lớp đã nằm ngay dưới trong back stack; quay lại để thấy kết quả. */
     private fun navigateAfterImport() {
-        val classId = AppSession.selectedClassId.orEmpty()
-        FirebaseRepository.hasAssignmentForClass(classId) { result ->
-            if (!isAdded) return@hasAssignmentForClass
-            result.onSuccess { hasAssignment ->
-                val destination = if (hasAssignment) AddStudentsFragment() else AssignTeacherFragment()
-                (requireActivity() as MainActivity).showFragment(destination)
-            }.onFailure {
-                toast(it.message ?: "Không kiểm tra được phân công của lớp")
-                (requireActivity() as MainActivity).showFragment(AddStudentsFragment())
-            }
-        }
+        parentFragmentManager.popBackStack()
     }
 
     private fun readCsv(uri: Uri) {
@@ -130,6 +110,7 @@ class ImportStudentsFragment : Fragment() {
             val emailIndex = findHeader(headers, "email")
             val phoneIndex = findHeader(headers, "sodienthoai", "sdt", "phone")
             val addressIndex = findHeader(headers, "diachi", "address")
+            val majorIndex = findHeader(headers, "nganh", "nganhhoc", "major")
             rows.drop(1).mapIndexedNotNull { rowIndex, cells ->
                 val code = cells.valueAt(codeIndex).trim()
                 val name = cells.valueAt(nameIndex).trim()
@@ -156,7 +137,7 @@ class ImportStudentsFragment : Fragment() {
                         phone = cells.valueAt(phoneIndex).trim(),
                         address = cells.valueAt(addressIndex).trim(),
                         facultyId = academicFacultyId,
-                        major = academicMajor,
+                        major = cells.valueAt(majorIndex).trim().ifBlank { academicMajor },
                         classId = classId,
                         teacherUids = listOf(assignedTeacherUid).filter(String::isNotBlank)
                     )

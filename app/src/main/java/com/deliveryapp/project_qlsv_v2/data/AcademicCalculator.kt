@@ -26,11 +26,16 @@ object AcademicCalculator {
             finalScore * finalWeight / 100.0
     }
 
+    /** Điểm đạt môn: từ 5.0 trở lên (cùng ngưỡng với thống kê Đạt/Rớt). */
+    const val PASS_SCORE = 5.0
+
+    fun isPassed(score: Double): Boolean = score >= PASS_SCORE
+
     fun fourPointScore(score: Double): Double = when {
         score >= 8.5 -> 4.0
         score >= 7.0 -> 3.0
         score >= 5.5 -> 2.0
-        score >= 4.0 -> 1.0
+        score >= PASS_SCORE -> 1.0
         else -> 0.0
     }
 
@@ -106,4 +111,27 @@ object AcademicCalculator {
 
     fun weekRangesOverlap(firstStart: Int, firstEnd: Int, secondStart: Int, secondEnd: Int): Boolean =
         firstStart <= secondEnd && secondStart <= firstEnd
+
+    /**
+     * Hai ca học trùng nhau nếu khoảng tiết giao nhau (VD "Tiết 1–3" và "Tiết 3–5").
+     * Với dữ liệu cũ không đọc được số tiết thì so sánh chuỗi không phân biệt hoa thường.
+     */
+    fun studyPeriodsOverlap(first: String, second: String): Boolean {
+        val a = periodRange(first)
+        val b = periodRange(second)
+        return if (a != null && b != null) a.first <= b.last && b.first <= a.last
+        else first.trim().equals(second.trim(), ignoreCase = true)
+    }
+
+    fun sameDay(first: String, second: String): Boolean =
+        first.trim().equals(second.trim(), ignoreCase = true)
+
+    private fun periodRange(value: String): IntRange? {
+        val numbers = Regex("\\d+").findAll(value).map { it.value.toInt() }.toList()
+        return when {
+            numbers.isEmpty() -> null
+            numbers.size == 1 -> numbers[0]..numbers[0]
+            else -> minOf(numbers[0], numbers[1])..maxOf(numbers[0], numbers[1])
+        }
+    }
 }

@@ -41,7 +41,7 @@ class LoginFragment : Fragment() {
                     when (profile.status) {
                         AccountStatus.PENDING -> {
                             FirebaseRepository.signOut()
-                            toast("Tài khoản đang chờ quản trị viên duyệt")
+                            toast("Tài khoản đang chờ Admin phê duyệt")
                         }
                         AccountStatus.LOCKED -> {
                             FirebaseRepository.signOut()

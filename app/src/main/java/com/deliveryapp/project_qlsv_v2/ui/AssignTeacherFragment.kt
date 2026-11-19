@@ -5,11 +5,10 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
-import android.widget.Toast
 import android.widget.Button
-import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import androidx.fragment.app.Fragment
 import com.deliveryapp.project_qlsv_v2.MainActivity
 import com.deliveryapp.project_qlsv_v2.R
@@ -31,13 +30,9 @@ class AssignTeacherFragment : Fragment() {
         view.findViewById<View>(R.id.btnBack).setOnClickListener { parentFragmentManager.popBackStack() }
         val completeButton = view.findViewById<Button>(R.id.btnComplete)
         val teacherSpinner = view.findViewById<Spinner>(R.id.spinnerTeachers)
-        val subjectCodeField = view.findViewById<EditText>(R.id.edtSubjectCode)
-        val subjectNameField = view.findViewById<EditText>(R.id.edtSubjectName)
-        subjectCodeField.setText(AppSession.selectedSubjectId.orEmpty())
-        subjectNameField.setText(AppSession.selectedSubjectName.orEmpty())
         val classId = AppSession.selectedClassId
-        view.findViewById<TextView>(R.id.tvAssignmentClass).text =
-            classId?.let { "Lớp phụ trách: $it" } ?: "Lớp chưa được chọn"
+        val classSummary = view.findViewById<TextView>(R.id.tvAssignmentClass)
+        classSummary.text = if (classId.isNullOrBlank()) "Lớp chưa được chọn" else "Đang tải thông tin lớp..."
         completeButton.isEnabled = false
 
         fun refreshTeacherSelection() {
@@ -53,13 +48,12 @@ class AssignTeacherFragment : Fragment() {
                 result.onSuccess { schoolClass ->
                     classLoaded = true
                     currentTeacherUid = schoolClass.teacherUid
-                    subjectCodeField.setText(schoolClass.subjectId)
-                    subjectNameField.setText(schoolClass.subjectName)
                     AppSession.selectedSubjectId = schoolClass.subjectId
                     AppSession.selectedSubjectName = schoolClass.subjectName
-                    view.findViewById<TextView>(R.id.tvAssignmentClass).text = buildString {
+                    classSummary.text = buildString {
                         append("Lớp: ${schoolClass.classCode} • ${schoolClass.className}")
                         append("\nMôn: ${schoolClass.subjectName}")
+                        append("\nLịch: ${schoolClass.dayOfWeek} ${schoolClass.studyPeriod} • Phòng ${schoolClass.room}")
                         append("\nGiảng viên hiện tại: ${schoolClass.teacherName.ifBlank { "Chưa phân công" }}")
                     }
                     view.findViewById<TextView>(R.id.tvAssignTeacherTitle).text =
@@ -82,6 +76,7 @@ class AssignTeacherFragment : Fragment() {
                     android.R.layout.simple_spinner_dropdown_item,
                     approvedTeachers.map { "${it.fullName} • ${it.teacherCode}" }
                 )
+                if (approvedTeachers.isEmpty()) classSummary.append("\n\nChưa có giảng viên nào được duyệt.")
                 refreshTeacherSelection()
             },
             onError = { toast(it.message ?: "Không tải được giảng viên") }
@@ -94,25 +89,14 @@ class AssignTeacherFragment : Fragment() {
                 return@setOnClickListener
             }
             completeButton.isEnabled = false
-            FirebaseRepository.createAssignment(
-                teacherUid = selectedTeacher.uid,
-                subjectCode = subjectCodeField.text.toString(),
-                subjectName = subjectNameField.text.toString()
-            ) { result ->
+            FirebaseRepository.createAssignment(selectedTeacher.uid) { result ->
                 if (!isAdded) return@createAssignment
                 completeButton.isEnabled = true
                 result.onSuccess { assignment ->
-                    AppSession.selectedSubjectId = null
-                    AppSession.selectedSubjectName = null
-                    Toast.makeText(
-                        requireContext(),
-                        "Đã phân công ${assignment.teacherName} cho ${assignment.classCode}",
-                        Toast.LENGTH_LONG
-                    ).show()
-                    (requireActivity() as MainActivity).showRootFragment(AdminDashboardFragment())
-                }.onFailure {
-                    Toast.makeText(requireContext(), it.message ?: "Phân công thất bại", Toast.LENGTH_LONG).show()
-                }
+                    toast("Đã phân công ${assignment.teacherName} cho ${assignment.classCode}")
+                    // Quay lại danh sách lớp để Admin tiếp tục thao tác, không nhảy về dashboard.
+                    parentFragmentManager.popBackStack()
+                }.onFailure { toast(it.message ?: "Phân công thất bại") }
             }
         }
     }

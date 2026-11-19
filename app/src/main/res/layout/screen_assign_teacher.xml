@@ -7,12 +7,12 @@
             <View android:layout_width="42dp" android:layout_height="1dp" />
         </LinearLayout>
 
+        <TextView android:id="@+id/tvAssignmentClass" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="80dp" android:layout_marginTop="16dp" android:background="@drawable/bg_card" android:gravity="center_vertical" android:padding="14dp" android:text="Lớp chưa được chọn" android:textColor="@color/text_primary" android:textSize="13sp" />
+
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="Chọn giảng viên" android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
         <Spinner android:id="@+id/spinnerTeachers" android:layout_width="match_parent" android:layout_height="58dp" android:layout_marginTop="10dp" android:background="@drawable/bg_input" android:paddingStart="14dp" android:paddingEnd="14dp" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="Môn và lớp phụ trách" android:textColor="@color/text_primary" android:textSize="15sp" android:textStyle="bold" />
-        <EditText android:id="@+id/edtSubjectCode" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="9dp" android:background="@drawable/bg_input" android:hint="Mã môn (ví dụ: CSDL)" android:focusable="false" android:cursorVisible="false" android:paddingStart="14dp" android:paddingEnd="14dp" android:textColor="@color/text_primary" />
-        <EditText android:id="@+id/edtSubjectName" android:layout_width="match_parent" android:layout_height="52dp" android:layout_marginTop="9dp" android:background="@drawable/bg_input" android:hint="Tên môn học" android:focusable="false" android:cursorVisible="false" android:paddingStart="14dp" android:paddingEnd="14dp" android:textColor="@color/text_primary" />
-        <TextView android:id="@+id/tvAssignmentClass" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="80dp" android:layout_marginTop="9dp" android:background="@drawable/bg_card" android:gravity="center_vertical" android:padding="14dp" android:text="Lớp chưa được chọn" android:textColor="@color/text_primary" android:textSize="12sp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Hệ thống tự kiểm tra trùng lịch dạy của giảng viên." android:textColor="@color/text_secondary" android:textSize="12sp" />
+
         <Button android:id="@+id/btnComplete" android:layout_width="match_parent" android:layout_height="54dp" android:layout_marginTop="24dp" android:background="@drawable/bg_primary_button" android:text="Xác nhận phân công" android:textAllCaps="false" android:textColor="@color/white" android:textStyle="bold" />
     </LinearLayout>
 </ScrollView>

@@ -39,7 +39,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="30dp"
-            android:text="Tiện ích sinh viên"
+            android:text="Chức năng"
             android:textColor="@color/text_primary"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -70,25 +70,8 @@
             android:layout_width="match_parent"
             android:layout_height="54dp"
             android:layout_marginTop="12dp"
-            android:text="Hồ sơ cá nhân"
+            android:text="Hồ sơ &amp; tài khoản"
             android:textStyle="bold" />
-
-        <Button
-            android:id="@+id/btnStudentContact"
-            style="@style/Widget.ProjectQLSVV2.Button.Secondary"
-            android:layout_width="match_parent"
-            android:layout_height="52dp"
-            android:layout_marginTop="12dp"
-            android:maxLines="2"
-            android:text="Cập nhật số điện thoại / địa chỉ" />
-
-        <Button
-            android:id="@+id/btnStudentChangePassword"
-            style="@style/Widget.ProjectQLSVV2.Button.Secondary"
-            android:layout_width="match_parent"
-            android:layout_height="50dp"
-            android:layout_marginTop="12dp"
-            android:text="Đổi mật khẩu" />
 
         <Button
             android:id="@+id/btnStudentLogout"

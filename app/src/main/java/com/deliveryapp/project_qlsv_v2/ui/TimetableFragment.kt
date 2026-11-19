@@ -15,6 +15,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.adapter.InfoAdapter
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
+import com.deliveryapp.project_qlsv_v2.data.ScheduleOptions
 import com.deliveryapp.project_qlsv_v2.data.model.SchoolClass
 import com.deliveryapp.project_qlsv_v2.model.InfoItem
 import com.google.firebase.firestore.ListenerRegistration
@@ -30,11 +31,15 @@ class TimetableFragment : Fragment() {
         val adapter = InfoAdapter(emptyList())
         val semesterSpinner = view.findViewById<Spinner>(R.id.spinnerTimetableSemester)
         val weekSpinner = view.findViewById<Spinner>(R.id.spinnerTimetableWeek)
-        val weeks = (1..20).map { "Tuần $it" }
-        weekSpinner.adapter = ArrayAdapter(
-            requireContext(), android.R.layout.simple_spinner_item, weeks
-        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
         var allClasses = emptyList<SchoolClass>()
+        fun bindWeeks(maxWeek: Int) {
+            val selected = weekSpinner.selectedItemPosition.coerceAtLeast(0)
+            weekSpinner.adapter = ArrayAdapter(
+                requireContext(), android.R.layout.simple_spinner_item, (1..maxWeek).map { "Tuần $it" }
+            ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            weekSpinner.setSelection(selected.coerceAtMost(maxWeek - 1))
+        }
+        bindWeeks(ScheduleOptions.DEFAULT_MAX_WEEK)
         fun renderSchedule() {
             val selectedSemester = semesterSpinner.selectedItem?.toString().orEmpty()
             val selectedWeek = weekSpinner.selectedItemPosition.coerceAtLeast(0) + 1
@@ -48,7 +53,9 @@ class TimetableFragment : Fragment() {
                 visibility = if (visibleClasses.isEmpty()) View.VISIBLE else View.GONE
                 text = "Không có lịch học trong tuần $selectedWeek"
             }
-            adapter.submitList(visibleClasses.sortedWith(compareBy({ it.dayOfWeek }, { it.studyPeriod })).map { item ->
+            adapter.submitList(visibleClasses.sortedWith(
+                compareBy({ ScheduleOptions.dayOrder(it.dayOfWeek) }, { ScheduleOptions.periodOrder(it.studyPeriod) })
+            ).map { item ->
                 InfoItem(
                     avatar = item.dayOfWeek.take(3).ifBlank { "LỊCH" },
                     title = item.subjectName.ifBlank { item.className },
@@ -73,6 +80,8 @@ class TimetableFragment : Fragment() {
             teacherMode = teacherMode,
             onChange = { classes ->
                 allClasses = classes
+                val maxWeek = maxOf(ScheduleOptions.DEFAULT_MAX_WEEK, classes.maxOfOrNull { it.endWeek } ?: 0)
+                bindWeeks(maxWeek)
                 val currentSelection = semesterSpinner.selectedItem?.toString()
                 val semesters = listOf("Tất cả học kỳ") + classes.map { it.semester }
                     .filter(String::isNotBlank).distinct().sorted()

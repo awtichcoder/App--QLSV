@@ -53,6 +53,12 @@ class InfoAdapter(
             title.text = item.title
             subtitle.text = item.subtitle
             badge.text = item.badge
+            badge.setTextColor(
+                androidx.core.content.ContextCompat.getColor(
+                    itemView.context,
+                    if (item.badgeColorRes != 0) item.badgeColorRes else R.color.green_600
+                )
+            )
             action.visibility = if (item.actionsEnabled) View.VISIBLE else View.GONE
         }
     }

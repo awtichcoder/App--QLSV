@@ -21,6 +21,8 @@ import com.deliveryapp.project_qlsv_v2.adapter.InfoAdapter
 import com.deliveryapp.project_qlsv_v2.model.InfoItem
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
 import com.deliveryapp.project_qlsv_v2.data.model.AccountStatus
+import com.deliveryapp.project_qlsv_v2.data.model.Faculty
+import com.deliveryapp.project_qlsv_v2.data.model.Roles
 import com.deliveryapp.project_qlsv_v2.data.model.UserProfile
 import com.deliveryapp.project_qlsv_v2.data.model.ProvisionedAccount
 import com.deliveryapp.project_qlsv_v2.data.XlsxWriter
@@ -63,12 +65,7 @@ class AccountsFragment : Fragment() {
         view.findViewById<View>(R.id.btnBack).setOnClickListener { parentFragmentManager.popBackStack() }
         val accountAdapter = InfoAdapter(emptyList()) { account ->
             when (mode) {
-                Mode.PENDING -> FirebaseRepository.approveUser(account.id) { result ->
-                    if (!isAdded) return@approveUser
-                    result.onSuccess { toast("Đã duyệt tài khoản ${account.title}") }
-                        .onFailure { toast(it.message ?: "Không thể duyệt tài khoản") }
-                }
-                Mode.ALL -> usersById[account.id]?.let(::showUserActions)
+                Mode.PENDING, Mode.ALL -> usersById[account.id]?.let(::showUserActions)
                 Mode.PROVISIONED -> Unit
             }
         }
@@ -117,6 +114,8 @@ class AccountsFragment : Fragment() {
                 if (mode == Mode.PROVISIONED) View.VISIBLE else View.GONE
             view.findViewById<View>(R.id.spinnerProvisionFilter).visibility =
                 if (mode == Mode.PROVISIONED) View.VISIBLE else View.GONE
+            view.findViewById<View>(R.id.btnCreateTeacherAccount).visibility =
+                if (mode == Mode.PROVISIONED) View.GONE else View.VISIBLE
         }
         view.findViewById<View>(R.id.btnPendingAccounts).setOnClickListener {
             mode = Mode.PENDING
@@ -145,13 +144,16 @@ class AccountsFragment : Fragment() {
         }
         pendingRegistration = FirebaseRepository.observePendingUsers(
             onChange = { users ->
+                // Hồ sơ chờ duyệt cũng được nạp vào usersById để mở hộp thoại Phê duyệt / Từ chối.
+                usersById = usersById + users.associateBy { it.uid }
                 pendingItems = users.map { user ->
                     InfoItem(
                         avatar = initials(user.fullName),
                         title = user.fullName,
-                        subtitle = "${user.teacherCode} • ${user.email}",
-                        badge = "Chạm để duyệt",
-                        id = user.uid
+                        subtitle = "${user.teacherCode} • ${user.email}\n${user.department}",
+                        badge = "Chờ duyệt",
+                        id = user.uid,
+                        badgeColorRes = R.color.orange_600
                     )
                 }
                 renderTabs()
@@ -160,14 +162,19 @@ class AccountsFragment : Fragment() {
         )
         usersRegistration = FirebaseRepository.observeAllUsers(
             onChange = { users ->
-                usersById = users.associateBy { it.uid }
+                usersById = usersById + users.associateBy { it.uid }
                 userItems = users.map { user ->
                     InfoItem(
                         avatar = initials(user.fullName),
                         title = user.fullName,
-                        subtitle = "${user.role} • ${user.email}",
-                        badge = user.status,
-                        id = user.uid
+                        subtitle = "${roleLabel(user.role)} • ${user.email}",
+                        badge = statusLabel(user.status),
+                        id = user.uid,
+                        badgeColorRes = when (user.status) {
+                            AccountStatus.APPROVED -> R.color.green_600
+                            AccountStatus.LOCKED -> R.color.red_600
+                            else -> R.color.orange_600
+                        }
                     )
                 }
                 renderTabs()
@@ -231,26 +238,66 @@ class AccountsFragment : Fragment() {
         id = account.accountId
     )
 
+    private fun roleLabel(role: String) = when (role) {
+        Roles.ADMIN -> "Quản trị viên"
+        Roles.TEACHER -> "Giảng viên"
+        Roles.STUDENT -> "Sinh viên"
+        else -> role
+    }
+
+    private fun statusLabel(status: String) = when (status) {
+        AccountStatus.PENDING -> "Chờ duyệt"
+        AccountStatus.APPROVED -> "Hoạt động"
+        AccountStatus.LOCKED -> "Đã khóa"
+        else -> status
+    }
+
     private fun showUserActions(user: UserProfile) {
         val actions = mutableListOf<Pair<String, () -> Unit>>()
-        if (user.status != AccountStatus.APPROVED) actions += "Phê duyệt / Mở khóa" to {
-            updateStatus(user, AccountStatus.APPROVED)
-        }
-        if (user.status != AccountStatus.LOCKED) actions += "Khóa tài khoản" to {
-            updateStatus(user, AccountStatus.LOCKED)
-        }
-        if (user.status == AccountStatus.PENDING) actions += "Từ chối và xóa tài khoản" to {
-            deleteProfile(user)
+        when (user.status) {
+            AccountStatus.PENDING -> {
+                actions += "Phê duyệt" to { confirmApprove(user) }
+                actions += "Từ chối đăng ký" to { deleteProfile(user, reject = true) }
+            }
+            AccountStatus.LOCKED -> actions += "Mở khóa tài khoản" to { updateStatus(user, AccountStatus.APPROVED) }
+            else -> if (user.role != Roles.ADMIN) {
+                actions += "Khóa tài khoản" to { updateStatus(user, AccountStatus.LOCKED) }
+            }
         }
         actions += "Sửa thông tin" to { showEditUserDialog(user) }
-        actions += "Xóa tài khoản" to { deleteProfile(user) }
+        // Tài khoản Admin không bị khóa/xóa; hồ sơ chờ duyệt đã có lựa chọn "Từ chối đăng ký".
+        if (user.role != Roles.ADMIN && user.status != AccountStatus.PENDING) {
+            actions += "Xóa tài khoản" to { deleteProfile(user) }
+        }
         AlertDialog.Builder(requireContext())
-            .setTitle(user.fullName)
+            .setTitle("${user.fullName} • ${roleLabel(user.role)}")
             .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
             .show()
     }
 
+    private fun confirmApprove(user: UserProfile) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Phê duyệt ${user.fullName}?")
+            .setMessage("${user.teacherCode} • ${user.email}\nKhoa: ${user.department}\n\nSau khi duyệt, giảng viên có thể đăng nhập.")
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Phê duyệt") { _, _ ->
+                FirebaseRepository.approveUser(user.uid) { result ->
+                    if (!isAdded) return@approveUser
+                    result.onSuccess { toast("Đã duyệt tài khoản ${user.fullName}") }
+                        .onFailure { toast(it.message ?: "Không thể duyệt tài khoản") }
+                }
+            }.show()
+    }
+
     private fun showEditUserDialog(user: UserProfile) {
+        FirebaseRepository.loadFaculties { result ->
+            if (!isAdded) return@loadFaculties
+            result.onSuccess { faculties -> showEditUserDialog(user, faculties) }
+                .onFailure { toast(it.message ?: "Không tải được danh sách khoa") }
+        }
+    }
+
+    private fun showEditUserDialog(user: UserProfile, faculties: List<Faculty>) {
         val container = LinearLayout(requireContext()).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 8, 48, 0)
@@ -261,16 +308,27 @@ class AccountsFragment : Fragment() {
             container.addView(this)
         }
         val name = field("Họ tên", user.fullName)
-        val phone = field("Số điện thoại", user.phoneNumber)
-        val faculty = field("Mã khoa", user.facultyId)
-        val department = field("Khoa/Ngành", user.department)
+        val phone = field("Số điện thoại", user.phoneNumber).apply {
+            inputType = android.text.InputType.TYPE_CLASS_PHONE
+        }
+        val facultySpinner = Spinner(requireContext()).apply {
+            adapter = android.widget.ArrayAdapter(
+                requireContext(), android.R.layout.simple_spinner_item,
+                faculties.map { "${it.facultyName} • ${it.facultyCode}" }
+            ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            setSelection(faculties.indexOfFirst { it.facultyId == user.facultyId }.coerceAtLeast(0))
+            container.addView(this)
+        }
         AlertDialog.Builder(requireContext()).setTitle("Sửa tài khoản")
             .setView(container).setNegativeButton("Hủy", null)
             .setPositiveButton("Lưu") { _, _ ->
+                val faculty = faculties.getOrNull(facultySpinner.selectedItemPosition)
                 FirebaseRepository.updateUserByAdmin(
                     user.copy(
-                        fullName = name.text.toString(), phoneNumber = phone.text.toString(),
-                        facultyId = faculty.text.toString(), department = department.text.toString()
+                        fullName = name.text.toString(),
+                        phoneNumber = phone.text.toString(),
+                        facultyId = faculty?.facultyId ?: user.facultyId,
+                        department = faculty?.facultyName ?: user.department
                     )
                 ) { result ->
                     if (!isAdded) return@updateUserByAdmin
@@ -335,15 +393,19 @@ class AccountsFragment : Fragment() {
         }
     }
 
-    private fun deleteProfile(user: UserProfile) {
-        AlertDialog.Builder(requireContext()).setTitle("Xóa ${user.fullName}?")
-            .setMessage("Tài khoản sẽ bị xóa khỏi hệ thống và không thể đăng nhập ứng dụng. Giảng viên đang được phân công lớp phải được chuyển lớp trước.")
+    private fun deleteProfile(user: UserProfile, reject: Boolean = false) {
+        AlertDialog.Builder(requireContext())
+            .setTitle(if (reject) "Từ chối đăng ký của ${user.fullName}?" else "Xóa ${user.fullName}?")
+            .setMessage(
+                if (reject) "Hồ sơ đăng ký sẽ bị xóa khỏi danh sách chờ và người dùng không thể đăng nhập."
+                else "Tài khoản sẽ bị xóa khỏi hệ thống và không thể đăng nhập ứng dụng. Giảng viên đang được phân công lớp phải được chuyển lớp trước."
+            )
             .setNegativeButton("Hủy", null)
-            .setPositiveButton("Xóa") { _, _ ->
+            .setPositiveButton(if (reject) "Từ chối" else "Xóa") { _, _ ->
                 FirebaseRepository.deleteUserProfile(user.uid) { result ->
                     if (!isAdded) return@deleteUserProfile
-                    result.onSuccess { toast("Đã xóa tài khoản khỏi hệ thống") }
-                        .onFailure { toast(it.message ?: "Không thể xóa tài khoản") }
+                    result.onSuccess { toast(if (reject) "Đã từ chối đăng ký" else "Đã xóa tài khoản khỏi hệ thống") }
+                        .onFailure { toast(it.message ?: "Không thể thực hiện") }
                 }
             }.show()
     }

@@ -37,10 +37,17 @@ class AcademicDataFragment : Fragment() {
     private var facultyItems = emptyList<InfoItem>()
     private var subjects = emptyList<Subject>()
     private var classes = emptyList<com.deliveryapp.project_qlsv_v2.data.model.SchoolClass>()
-    private var classItems = emptyList<InfoItem>()
-    private var subjectItems = emptyList<InfoItem>()
     private var searchKeyword = ""
     private lateinit var dataAdapter: InfoAdapter
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Bắt đầu từ cấp Khoa; không giữ môn/lớp đã chọn từ lần thao tác trước.
+        if (savedInstanceState == null) {
+            AppSession.selectedSubjectId = null
+            AppSession.selectedSubjectName = null
+        }
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         inflater.inflate(R.layout.screen_academic_data, container, false)
@@ -125,7 +132,7 @@ class AcademicDataFragment : Fragment() {
                         faculty.facultyCode.take(2),
                         faculty.facultyName,
                         faculty.facultyCode,
-                        faculty.status,
+                        if (faculty.status == "ACTIVE") "Hoạt động" else faculty.status,
                         faculty.facultyId,
                         actionsEnabled = true
                     )
@@ -137,16 +144,6 @@ class AcademicDataFragment : Fragment() {
         classRegistration = FirebaseRepository.observeClasses(
             onChange = { classes ->
                 this.classes = classes
-                classItems = classes.sortedBy { it.classCode }.map { schoolClass ->
-                    InfoItem(
-                        schoolClass.classCode.takeLast(3),
-                        schoolClass.classCode,
-                        "${schoolClass.className} • ${schoolClass.cohort}",
-                        schoolClass.status,
-                        schoolClass.classId,
-                        actionsEnabled = true
-                    )
-                }
                 render(view)
             },
             onError = { toast(it.message ?: "Không tải được danh sách lớp") }
@@ -154,15 +151,6 @@ class AcademicDataFragment : Fragment() {
         subjectRegistration = FirebaseRepository.observeSubjects(
             onChange = { subjects ->
                 this.subjects = subjects
-                subjectItems = subjects.map { subject ->
-                    InfoItem(
-                        subject.subjectCode.take(2),
-                        subject.subjectName,
-                        subject.subjectCode,
-                        "${subject.credits} tín chỉ",
-                        subject.subjectId
-                    )
-                }
                 render(view)
             },
             onError = { toast(it.message ?: "Không tải được danh sách môn học") }
@@ -198,16 +186,32 @@ class AcademicDataFragment : Fragment() {
             }
             Mode.CLASSES -> classes.filter { schoolClass ->
                 schoolClass.subjectId == AppSession.selectedSubjectId
-            }.map { schoolClass ->
+            }.sortedBy { it.classCode }.map { schoolClass ->
                 InfoItem(schoolClass.classCode.takeLast(3), schoolClass.classCode,
-                    "${schoolClass.className} • ${schoolClass.dayOfWeek} ${schoolClass.studyPeriod}",
-                    schoolClass.room.ifBlank { schoolClass.status }, schoolClass.classId, actionsEnabled = true)
+                    "${schoolClass.className} • ${schoolClass.dayOfWeek} ${schoolClass.studyPeriod} • Tuần ${schoolClass.startWeek}–${schoolClass.endWeek}\n" +
+                        "GV: ${schoolClass.teacherName.ifBlank { "Chưa phân công" }}",
+                    schoolClass.room.ifBlank { "Chưa có phòng" }, schoolClass.classId, actionsEnabled = true)
             }
         }
         val filtered = if (searchKeyword.isBlank()) source else source.filter {
             it.title.contains(searchKeyword, true) || it.subtitle.contains(searchKeyword, true)
         }
         dataAdapter.submitList(filtered)
+
+        val facultyName = faculties.firstOrNull { it.facultyId == selectedFacultyId }?.facultyName
+        view.findViewById<TextView>(R.id.tvAcademicPath).text = when (currentMode) {
+            Mode.FACULTIES -> "Chạm một khoa để xem môn học của khoa đó"
+            Mode.SUBJECTS -> "Khoa: ${facultyName ?: "—"}  •  Chạm một môn để xem lớp học phần"
+            Mode.CLASSES -> "Khoa: ${facultyName ?: "—"}  ›  Môn: ${AppSession.selectedSubjectName ?: "—"}"
+        }
+        view.findViewById<TextView>(R.id.tvAcademicEmpty).apply {
+            visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+            text = when (currentMode) {
+                Mode.FACULTIES -> "Chưa có khoa. Bấm ＋ để thêm khoa."
+                Mode.SUBJECTS -> "Khoa này chưa có môn học. Bấm ＋ để thêm môn học."
+                Mode.CLASSES -> "Môn này chưa có lớp học phần. Bấm ＋ để tạo lớp."
+            }
+        }
     }
 
     private fun showFacultyDialog(existing: Faculty? = null) {
