@@ -236,33 +236,36 @@ class AcademicDataFragment : Fragment() {
             return
         }
         val container = dialogFields(
-            "Mã môn", "Tên môn", "Số tín chỉ",
+            "Tên môn", "Số tín chỉ",
             "% Quá trình", "% Giữa kỳ", "% Cuối kỳ"
         )
-        val code = container.getChildAt(0) as EditText
-        val name = container.getChildAt(1) as EditText
-        val credits = container.getChildAt(2) as EditText
-        val processWeight = container.getChildAt(3) as EditText
-        val midtermWeight = container.getChildAt(4) as EditText
-        val finalWeight = container.getChildAt(5) as EditText
-        code.setText(existing?.subjectCode.orEmpty())
+        val name = container.getChildAt(0) as EditText
+        val credits = container.getChildAt(1) as EditText
+        val processWeight = container.getChildAt(2) as EditText
+        val midtermWeight = container.getChildAt(3) as EditText
+        val finalWeight = container.getChildAt(4) as EditText
         name.setText(existing?.subjectName.orEmpty())
         credits.setText(existing?.credits?.toString().orEmpty())
         processWeight.setText((existing?.processWeight ?: 20).toString())
         midtermWeight.setText((existing?.midtermWeight ?: 30).toString())
         finalWeight.setText((existing?.finalWeight ?: 50).toString())
-        code.isEnabled = existing == null
         listOf(credits, processWeight, midtermWeight, finalWeight).forEach {
             it.inputType = InputType.TYPE_CLASS_NUMBER
         }
         AlertDialog.Builder(requireContext())
             .setTitle(if (existing == null) "Thêm môn học" else "Sửa môn học")
-            .setMessage("Tổng ba trọng số phải bằng 100%")
+            .setMessage(if (existing == null) {
+                "Mã môn sẽ được hệ thống tự sinh. Tên môn không được trùng trong cùng khoa."
+            } else {
+                "Mã môn ${existing.subjectCode} được giữ nguyên. Tổng ba trọng số phải bằng 100%."
+            })
             .setView(container)
             .setNegativeButton("Hủy", null)
             .setPositiveButton("Lưu") { _, _ ->
                 FirebaseRepository.saveSubject(Subject(
-                    subjectCode = code.text.toString(), subjectName = name.text.toString(),
+                    subjectId = existing?.subjectId.orEmpty(),
+                    subjectCode = existing?.subjectCode.orEmpty(),
+                    subjectName = name.text.toString(),
                     facultyId = facultyId,
                     credits = credits.text.toString().toIntOrNull() ?: 3,
                     processWeight = processWeight.text.toString().toIntOrNull() ?: 20,

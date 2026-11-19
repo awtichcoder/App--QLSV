@@ -49,9 +49,13 @@
             android:paddingEnd="14dp" android:textColor="@color/black"
             android:textColorHint="@color/text_secondary" android:textSize="14sp" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="17dp"
-            android:text="Khoa/Bộ môn" android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
-        <Spinner android:id="@+id/spinnerDepartment" android:layout_width="match_parent" android:layout_height="50dp" android:layout_marginTop="7dp"
-            android:background="@drawable/bg_input" android:paddingStart="14dp" android:paddingEnd="14dp" />
+            android:text="Môn học đã chọn" android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
+        <EditText android:id="@+id/edtSelectedSubject" android:layout_width="match_parent" android:layout_height="50dp"
+            android:layout_marginTop="7dp" android:background="@drawable/bg_input"
+            android:cursorVisible="false" android:focusable="false" android:longClickable="false"
+            android:hint="Chọn môn học từ màn hình Khoa → Môn học" android:importantForAutofill="no"
+            android:paddingStart="14dp" android:paddingEnd="14dp" android:textColor="@color/black"
+            android:textColorHint="@color/text_secondary" />
 
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="17dp"
             android:text="Lịch học" android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />

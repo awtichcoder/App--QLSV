@@ -57,16 +57,16 @@ class AdminDashboardFragment : Fragment() {
                     else "$gradedCount/$totalCount sinh viên đã có điểm cập nhật"
             }
         }
-        val accountButton = view.findViewById<Button>(R.id.btnAccounts)
+        val pendingAccountSummary = view.findViewById<TextView>(R.id.tvPendingAccountSummary)
         pendingUsersRegistration = FirebaseRepository.observePendingUsers(
             onChange = { users ->
-                accountButton.text = if (users.isEmpty()) {
+                pendingAccountSummary.text = if (users.isEmpty()) {
                     "Không có tài khoản chờ duyệt"
                 } else {
-                    "Duyệt ${users.size} tài khoản"
+                    "${users.size} tài khoản đang chờ duyệt"
                 }
             },
-            onError = { accountButton.text = "Quản lý tài khoản" }
+            onError = { pendingAccountSummary.text = "Chạm để xem danh sách tài khoản" }
         )
 
         val activity = requireActivity() as MainActivity

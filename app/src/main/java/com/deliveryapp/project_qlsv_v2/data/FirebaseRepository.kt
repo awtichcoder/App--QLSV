@@ -439,22 +439,96 @@ object FirebaseRepository {
     }
 
     fun saveSubject(subject: Subject, callback: (Result<Unit>) -> Unit) {
-        val id = subject.subjectCode.trim().uppercase()
+        val existingId = subject.subjectId.ifBlank { subject.subjectCode }.trim().uppercase()
+        val subjectName = subject.subjectName.trim()
         val weightTotal = subject.processWeight + subject.midtermWeight + subject.finalWeight
-        if (id.isBlank() || subject.subjectName.isBlank() || subject.facultyId.isBlank()) {
-            callback(Result.failure(IllegalArgumentException("Môn học phải có mã, tên và khoa")))
+        if (subjectName.isBlank() || subject.facultyId.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Môn học phải có tên và khoa")))
             return
         }
         if (subject.credits <= 0 || weightTotal != 100) {
             callback(Result.failure(IllegalArgumentException("Số tín chỉ phải lớn hơn 0 và tổng trọng số phải bằng 100%")))
             return
         }
-        db.collection(SUBJECTS).document(id).set(
-            subject.copy(subjectId = id, subjectCode = id, subjectName = subject.subjectName.trim()),
+        db.collection(SUBJECTS).whereEqualTo("facultyId", subject.facultyId).get()
+            .addOnSuccessListener { snapshot ->
+                val normalizedName = normalizeSubjectName(subjectName)
+                val duplicated = snapshot.documents.any { document ->
+                    document.id != existingId &&
+                        normalizeSubjectName(document.getString("subjectName").orEmpty()) == normalizedName
+                }
+                if (duplicated) {
+                    callback(Result.failure(IllegalArgumentException("Tên môn '$subjectName' đã tồn tại trong khoa này")))
+                } else if (existingId.isNotBlank()) {
+                    persistSubject(subject, existingId, subjectName, callback)
+                } else {
+                    persistSubjectWithGeneratedCode(subject, subjectName, 0, callback)
+                }
+            }
+            .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    private fun persistSubjectWithGeneratedCode(
+        subject: Subject,
+        subjectName: String,
+        attempt: Int,
+        callback: (Result<Unit>) -> Unit
+    ) {
+        if (attempt >= 8) {
+            callback(Result.failure(IllegalStateException("Không thể sinh mã môn không trùng, vui lòng thử lại")))
+            return
+        }
+        val generatedCode = generateSubjectCode(subjectName)
+        db.collection(SUBJECTS).document(generatedCode).get()
+            .addOnSuccessListener { document ->
+                if (document.exists()) {
+                    persistSubjectWithGeneratedCode(subject, subjectName, attempt + 1, callback)
+                } else {
+                    persistSubject(subject, generatedCode, subjectName, callback)
+                }
+            }
+            .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    private fun persistSubject(
+        subject: Subject,
+        subjectCode: String,
+        subjectName: String,
+        callback: (Result<Unit>) -> Unit
+    ) {
+        db.collection(SUBJECTS).document(subjectCode).set(
+            subject.copy(
+                subjectId = subjectCode,
+                subjectCode = subjectCode,
+                subjectName = subjectName
+            ),
             SetOptions.merge()
         ).addOnSuccessListener { callback(Result.success(Unit)) }
             .addOnFailureListener { callback(Result.failure(it)) }
     }
+
+    private fun generateSubjectCode(subjectName: String): String {
+        val asciiName = Normalizer.normalize(subjectName.trim(), Normalizer.Form.NFD)
+            .replace("đ", "d", ignoreCase = true)
+            .replace(Regex("\\p{M}+"), "")
+            .uppercase(Locale.ROOT)
+        val words = asciiName.split(Regex("[^A-Z0-9]+"))
+            .filter(String::isNotBlank)
+        val initials = words.joinToString("") { it.take(1) }
+        val prefix = when {
+            initials.length >= 2 -> initials.take(5)
+            words.isNotEmpty() -> words.first().take(5)
+            else -> "MON"
+        }
+        return "$prefix-${100 + random.nextInt(900)}"
+    }
+
+    private fun normalizeSubjectName(subjectName: String): String =
+        Normalizer.normalize(subjectName.trim(), Normalizer.Form.NFD)
+            .replace("đ", "d", ignoreCase = true)
+            .replace(Regex("\\p{M}+"), "")
+            .replace(Regex("\\s+"), " ")
+            .lowercase(Locale.ROOT)
 
     fun deleteSubject(subjectId: String, callback: (Result<Unit>) -> Unit) {
         db.collection(CLASSES).whereEqualTo("subjectId", subjectId).limit(1).get()

@@ -120,7 +120,17 @@
             android:layout_width="match_parent"
             android:layout_height="54dp"
             android:layout_marginTop="10dp"
-            android:text="Không có tài khoản chờ duyệt" />
+            android:text="Quản lý tài khoản" />
+
+        <TextView
+            android:id="@+id/tvPendingAccountSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center"
+            android:text="Không có tài khoản chờ duyệt"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp" />
 
         <Button
             android:id="@+id/btnManageGrades"
