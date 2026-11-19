@@ -51,6 +51,8 @@ class RegisterFragment : Fragment() {
             when {
                 fullName.isBlank() || email.isBlank() || phone.isBlank() || password.isBlank() ->
                     toast("Vui lòng nhập đầy đủ thông tin")
+                !android.util.Patterns.EMAIL_ADDRESS.matcher(email).matches() -> toast("Email không hợp lệ")
+                phone.length < 9 || !phone.all { it.isDigit() || it == '+' } -> toast("Số điện thoại không hợp lệ")
                 password.length < 6 -> toast("Mật khẩu phải có ít nhất 6 ký tự")
                 faculty == null -> toast("Hệ thống chưa có khoa để đăng ký")
                 !terms.isChecked -> toast("Bạn cần đồng ý với điều khoản sử dụng")

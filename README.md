@@ -8,16 +8,20 @@ Firestore để thực hiện quy trình quản lý sinh viên.
 
 ### Quản trị viên
 
-- Quản lý phân cấp **Khoa → Môn học → Lớp học phần**.
+- Quản lý phân cấp **Khoa → Môn học → Lớp học phần**; lớp chỉ được tạo từ màn
+  Khoa • Môn học • Lớp học phần (sau khi chọn Khoa và Môn).
 - Thiết lập trọng số điểm, lịch học, ca học, phòng học và khoảng tuần diễn ra.
 - Kiểm tra trùng lịch phòng và trùng lịch giảng viên theo các tuần thực sự giao nhau.
 - Xem tổng quan số lượng sinh viên, giảng viên, lớp và môn học.
-- Quản lý tài khoản và vai trò: thêm Giảng viên, sửa hồ sơ, duyệt, khóa/mở
-  khóa và xóa quyền truy cập mà không đổi chéo vai trò.
-- Tạo lớp học mới.
+- Quản lý người dùng: duyệt hoặc từ chối đăng ký giảng viên (có xác nhận), thêm Giảng viên,
+  sửa hồ sơ (chọn khoa từ danh sách), khóa/mở khóa và xóa quyền truy cập mà không đổi chéo
+  vai trò. Tài khoản Admin không thể bị khóa hoặc xóa.
+- Lịch học chọn từ danh sách (Thứ 2–Chủ nhật, Tiết 1–3/4–6/7–9/10–12), học kỳ + năm
+  học; kiểm tra trùng phòng/giảng viên theo thứ, khoảng tiết và khoảng tuần giao nhau.
 - Sửa lớp; khi xóa lớp, hệ thống dọn phân công và bảng điểm liên quan, đồng thời
   chỉ xóa sinh viên nếu sinh viên không còn tham gia lớp nào khác.
-- Thêm sinh viên bằng file CSV UTF-8, XLSX hoặc nhập từng sinh viên.
+- Thêm sinh viên bằng file CSV UTF-8, XLSX, nhập từng sinh viên, hoặc thêm sinh viên
+  đã có hồ sơ vào thêm lớp khác (cột/ô "Ngành" tùy chọn, mặc định theo khoa của lớp).
 - Tự sinh email/mật khẩu đăng nhập cho sinh viên mà không làm mất phiên Admin.
 - Tra cứu, lọc sinh viên theo khóa/lớp/mức điểm và xuất danh sách sinh viên Excel.
 - Lọc theo lớp/đợt tạo và xuất danh sách tài khoản sinh viên đã cấp.
@@ -41,7 +45,8 @@ Firestore để thực hiện quy trình quản lý sinh viên.
 - Đăng nhập bằng tài khoản được hệ thống cấp.
 - Xem thời khóa biểu cá nhân và các lớp học phần đang tham gia.
 - Xem điểm thành phần, điểm tổng kết, GPA và CPA.
-- Cập nhật số điện thoại, địa chỉ và đổi mật khẩu.
+- Hồ sơ & tài khoản: xem thông tin hành chính, cập nhật số điện thoại/địa chỉ, đổi mật khẩu.
+- Kết quả học tập hiển thị trạng thái Đạt / Học lại từng môn (đạt khi điểm tổng kết ≥ 5.0).
 
 ## Quy trình quản trị
 

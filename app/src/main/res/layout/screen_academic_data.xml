@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@color/surface_bg"
     android:orientation="vertical"
-    android:padding="18dp">
+    android:padding="20dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -20,14 +20,14 @@
             android:gravity="center_vertical"
             android:text="‹"
             android:textColor="@color/text_primary"
-            android:textSize="28sp" />
+            android:textSize="34sp" />
 
         <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="Khoa • Môn • Lớp học phần"
+            android:text="Khoa • Môn học • Lớp học phần"
             android:textColor="@color/text_primary"
             android:textSize="17sp"
             android:textStyle="bold" />
@@ -92,6 +92,24 @@
         android:hint="⌕  Tìm khoa, môn hoặc lớp học phần"
         android:paddingStart="14dp"
         android:paddingEnd="14dp" />
+
+    <TextView
+        android:id="@+id/tvAcademicPath"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/tvAcademicEmpty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="24dp"
+        android:gravity="center"
+        android:textColor="@color/text_secondary"
+        android:textSize="13sp"
+        android:visibility="gone" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvAcademicData"

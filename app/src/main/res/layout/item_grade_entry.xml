@@ -6,7 +6,7 @@
     android:layout_marginTop="5dp"
     android:layout_marginBottom="5dp"
     android:background="@drawable/bg_card"
-    android:minHeight="126dp"
+    android:minHeight="116dp"
     android:orientation="vertical"
     android:padding="10dp">
 
@@ -56,6 +56,20 @@
                 android:textSize="11sp"
                 tools:text="SV220145 • TB 8.3" />
         </LinearLayout>
+
+        <TextView
+            android:id="@+id/btnDeleteGrade"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="4dp"
+            android:text="Xóa điểm"
+            android:textColor="@color/red_600"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            tools:visibility="visible" />
     </LinearLayout>
 
     <LinearLayout

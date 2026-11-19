@@ -4,7 +4,6 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.fragment.app.Fragment
@@ -15,6 +14,7 @@ import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.adapter.StatAdapter
 import com.deliveryapp.project_qlsv_v2.model.StatItem
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
+import com.deliveryapp.project_qlsv_v2.data.ScheduleOptions
 import com.google.firebase.firestore.ListenerRegistration
 
 class AdminDashboardFragment : Fragment() {
@@ -31,7 +31,7 @@ class AdminDashboardFragment : Fragment() {
             StatItem("0", "Môn học")
         ))
         view.findViewById<RecyclerView>(R.id.rvStats).apply {
-            layoutManager = GridLayoutManager(requireContext(), 2)
+            layoutManager = GridLayoutManager(requireContext(), 4)
             adapter = statAdapter
         }
         FirebaseRepository.loadDashboardCounts { result ->
@@ -65,14 +65,16 @@ class AdminDashboardFragment : Fragment() {
                 } else {
                     "${users.size} tài khoản đang chờ duyệt"
                 }
+                pendingAccountSummary.setTextColor(
+                    requireContext().getColor(if (users.isEmpty()) R.color.text_secondary else R.color.orange_600)
+                )
             },
-            onError = { pendingAccountSummary.text = "Chạm để xem danh sách tài khoản" }
+            onError = { pendingAccountSummary.text = "Chạm để xem danh sách người dùng" }
         )
 
+        view.findViewById<TextView>(R.id.tvSemesterLabel).text =
+            ScheduleOptions.composeSemester(ScheduleOptions.currentTerm(), ScheduleOptions.currentAcademicYear())
         val activity = requireActivity() as MainActivity
-        view.findViewById<View>(R.id.btnCreateClass).setOnClickListener {
-            activity.showFragment(CreateClassFragment())
-        }
         view.findViewById<View>(R.id.btnStudents).setOnClickListener {
             activity.showFragment(StudentDirectoryFragment())
         }

@@ -13,7 +13,7 @@ import com.deliveryapp.project_qlsv_v2.model.GradeItem
 
 class GradeAdapter(
     initialItems: List<GradeItem>,
-    private val onLongClick: (GradeItem) -> Unit = {}
+    private val onDeleteGrade: (GradeItem) -> Unit = {}
 ) : RecyclerView.Adapter<GradeAdapter.Holder>() {
     private data class Draft(
         var process: String = "",
@@ -88,7 +88,7 @@ class GradeAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder = Holder(
         LayoutInflater.from(parent.context).inflate(R.layout.item_grade_entry, parent, false),
         ::updateScore,
-        onLongClick
+        onDeleteGrade
     )
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
@@ -105,7 +105,7 @@ class GradeAdapter(
     class Holder(
         view: View,
         private val onScoreChanged: (String, ScoreType, String) -> Unit,
-        private val onLongClick: (GradeItem) -> Unit
+        private val onDeleteGrade: (GradeItem) -> Unit
     ) : RecyclerView.ViewHolder(view) {
         private val avatar: TextView = view.findViewById(R.id.tvAvatar)
         private val name: TextView = view.findViewById(R.id.tvStudentName)
@@ -113,6 +113,7 @@ class GradeAdapter(
         private val process: EditText = view.findViewById(R.id.edtProcessScore)
         private val midterm: EditText = view.findViewById(R.id.edtMidtermScore)
         private val final: EditText = view.findViewById(R.id.edtFinalScore)
+        private val deleteButton: TextView = view.findViewById(R.id.btnDeleteGrade)
         private var currentStudentId: String = ""
 
         init {
@@ -136,10 +137,8 @@ class GradeAdapter(
             midterm.setText(midtermValue)
             final.setText(finalValue)
             currentStudentId = item.studentId
-            itemView.setOnLongClickListener {
-                onLongClick(item)
-                true
-            }
+            deleteButton.visibility = if (item.hasSavedGrade) View.VISIBLE else View.GONE
+            deleteButton.setOnClickListener { onDeleteGrade(item) }
         }
     }
 }

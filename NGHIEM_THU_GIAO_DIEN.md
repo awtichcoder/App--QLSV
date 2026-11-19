@@ -10,7 +10,7 @@
 ## Màn hình đã hoàn thiện
 
 - Giảng viên: đăng nhập, đăng ký, sổ điểm có RecyclerView và ô nhập điểm.
-- Quản trị viên: tổng quan, tài khoản và vai trò, tạo lớp, danh sách sinh viên,
+- Quản trị viên: tổng quan (một kiểu điều hướng duy nhất), người dùng, Khoa • Môn học • Lớp học phần, danh sách sinh viên,
   nhập file Sheet, nhập từng sinh viên, phân công giảng viên, lớp và môn học,
   hồ sơ sinh viên, kết quả học tập, thống kê.
 - Các nút điều hướng chính, quay lại và thông báo thao tác mẫu đã được nối.

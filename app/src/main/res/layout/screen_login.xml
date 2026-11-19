@@ -5,39 +5,59 @@
     android:background="@color/surface_bg" android:fillViewport="true"
     tools:context=".ui.LoginFragment">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="24dp">
+        android:gravity="center_horizontal" android:orientation="vertical"
+        android:paddingStart="24dp" android:paddingTop="48dp" android:paddingEnd="24dp" android:paddingBottom="24dp">
 
+        <TextView android:layout_width="76dp" android:layout_height="76dp"
+            android:background="@drawable/bg_logo" android:gravity="center"
+            android:text="🎓" android:textSize="34sp" />
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="24dp" android:text="Đăng nhập hệ thống"
+            android:layout_marginTop="16dp" android:text="UniManager"
             android:textColor="@color/text_primary" android:textSize="28sp" android:textStyle="bold" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:text="Quản lý sinh viên theo mô hình đại học"
+            android:textColor="@color/text_secondary" android:textSize="13sp" />
 
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="34dp" android:text="Email"
-            android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
-        <EditText android:id="@+id/edtLoginEmail" android:layout_width="match_parent"
-            android:layout_height="52dp" android:layout_marginTop="8dp" android:background="@drawable/bg_input"
-            android:hint="Email quản trị viên hoặc giảng viên" android:inputType="textEmailAddress"
-            android:paddingStart="14dp" android:paddingEnd="14dp" android:textColor="@color/black"
-            android:textColorHint="@color/text_secondary" android:textSize="14sp" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginTop="18dp" android:text="Mật khẩu"
-            android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
-        <EditText android:id="@+id/edtLoginPassword" android:layout_width="match_parent"
-            android:layout_height="52dp" android:layout_marginTop="8dp" android:background="@drawable/bg_input"
-            android:hint="Nhập mật khẩu" android:inputType="textPassword"
-            android:paddingStart="14dp" android:paddingEnd="14dp" android:textColor="@color/black"
-            android:textColorHint="@color/text_secondary" android:textSize="14sp" />
-        <TextView android:id="@+id/btnForgotPassword" android:layout_width="wrap_content"
-            android:layout_height="40dp" android:layout_gravity="end" android:gravity="center"
-            android:text="Quên mật khẩu?" android:textColor="@color/blue_700" android:textSize="13sp"
-            android:textStyle="bold" />
-        <Button android:id="@+id/btnLogin" android:layout_width="match_parent"
-            android:layout_height="54dp" android:layout_marginTop="12dp" android:background="@drawable/bg_primary_button"
-            android:text="Đăng nhập" android:textAllCaps="false" android:textColor="@color/white"
-            android:textSize="15sp" android:textStyle="bold" />
-        <TextView android:id="@+id/btnRegister" android:layout_width="match_parent"
-            android:layout_height="50dp" android:layout_marginTop="14dp" android:gravity="center"
-            android:text="Chưa có tài khoản?  Đăng ký" android:textColor="@color/blue_700"
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="32dp" android:background="@drawable/bg_card"
+            android:orientation="vertical" android:padding="20dp">
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="Đăng nhập" android:textColor="@color/text_primary"
+                android:textSize="20sp" android:textStyle="bold" />
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="18dp" android:text="Email"
+                android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
+            <EditText android:id="@+id/edtLoginEmail" android:layout_width="match_parent"
+                android:layout_height="52dp" android:layout_marginTop="8dp" android:background="@drawable/bg_input"
+                android:hint="Email đăng nhập" android:inputType="textEmailAddress"
+                android:paddingStart="14dp" android:paddingEnd="14dp" android:textColor="@color/black"
+                android:textColorHint="@color/text_secondary" android:textSize="14sp" />
+
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="14dp" android:text="Mật khẩu"
+                android:textColor="@color/text_primary" android:textSize="12sp" android:textStyle="bold" />
+            <EditText android:id="@+id/edtLoginPassword" android:layout_width="match_parent"
+                android:layout_height="52dp" android:layout_marginTop="8dp" android:background="@drawable/bg_input"
+                android:hint="Nhập mật khẩu" android:inputType="textPassword"
+                android:paddingStart="14dp" android:paddingEnd="14dp" android:textColor="@color/black"
+                android:textColorHint="@color/text_secondary" android:textSize="14sp" />
+
+            <TextView android:id="@+id/btnForgotPassword" android:layout_width="wrap_content"
+                android:layout_height="40dp" android:layout_gravity="end" android:gravity="center"
+                android:text="Quên mật khẩu?" android:textColor="@color/blue_700" android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <Button android:id="@+id/btnLogin" android:layout_width="match_parent"
+                android:layout_height="54dp" android:layout_marginTop="4dp" android:background="@drawable/bg_primary_button"
+                android:text="Đăng nhập" android:textAllCaps="false" android:textColor="@color/white"
+                android:textSize="15sp" android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView android:id="@+id/btnRegister" android:layout_width="wrap_content"
+            android:layout_height="50dp" android:layout_marginTop="12dp" android:gravity="center"
+            android:text="Là giảng viên mới?  Đăng ký tài khoản" android:textColor="@color/blue_700"
             android:textSize="14sp" android:textStyle="bold" />
     </LinearLayout>
 </ScrollView>

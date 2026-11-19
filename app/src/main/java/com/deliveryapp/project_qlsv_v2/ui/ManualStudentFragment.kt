@@ -12,7 +12,6 @@ import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.fragment.app.Fragment
-import com.deliveryapp.project_qlsv_v2.MainActivity
 import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.data.AppSession
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
@@ -43,7 +42,10 @@ class ManualStudentFragment : Fragment() {
         val genderSpinner = view.findViewById<Spinner>(R.id.spinnerStudentGender)
         val emailField = view.findViewById<EditText>(R.id.edtStudentEmail)
         emailField.isEnabled = false
-        emailField.hint = "Hệ thống tự sinh khi lưu sinh viên"
+        // Khi thêm mới, email do hệ thống tự cấp sau khi lưu nên ẩn ô này; khi sửa chỉ hiển thị để tham khảo.
+        val showEmail = editingStudentId.isNotBlank()
+        emailField.visibility = if (showEmail) View.VISIBLE else View.GONE
+        view.findViewById<View>(R.id.tvStudentEmailLabel).visibility = if (showEmail) View.VISIBLE else View.GONE
         val phoneField = view.findViewById<EditText>(R.id.edtStudentPhone)
         val addressField = view.findViewById<EditText>(R.id.edtStudentAddress)
         val genders = resources.getStringArray(R.array.student_genders).toList()
@@ -78,6 +80,7 @@ class ManualStudentFragment : Fragment() {
                     val genderPosition = genders.indexOf(student.gender).takeIf { it >= 0 } ?: 0
                     genderSpinner.setSelection(genderPosition)
                     emailField.setText(student.email)
+                    view.findViewById<EditText>(R.id.edtStudentMajor).setText(student.major)
                     phoneField.setText(student.phone)
                     addressField.setText(student.address)
                     continueButton.isEnabled = true
@@ -96,16 +99,7 @@ class ManualStudentFragment : Fragment() {
                         assignedTeacherUid = schoolClass.teacherUid
                     }
                 }
-                FirebaseRepository.hasAssignmentForClass(classId) { result ->
-                    if (!isAdded) return@hasAssignmentForClass
-                    result.onSuccess { hasAssignment ->
-                        continueButton.text = if (hasAssignment) {
-                            "Lưu & quay lại danh sách sinh viên"
-                        } else {
-                            "Hoàn tất & phân công giảng viên  →"
-                        }
-                    }
-                }
+                continueButton.text = "Lưu & quay lại danh sách"
             }
         }
     }
@@ -118,6 +112,7 @@ class ManualStudentFragment : Fragment() {
         val emailField = view.findViewById<EditText>(R.id.edtStudentEmail)
         val phoneField = view.findViewById<EditText>(R.id.edtStudentPhone)
         val addressField = view.findViewById<EditText>(R.id.edtStudentAddress)
+        val majorField = view.findViewById<EditText>(R.id.edtStudentMajor)
         val isEditing = editingStudentId.isNotBlank()
         val classId = if (isEditing) editingClassId else AppSession.selectedClassId.orEmpty()
         val code = codeField.text.toString().trim()
@@ -150,7 +145,7 @@ class ManualStudentFragment : Fragment() {
             phone = phoneField.text.toString().trim(),
             address = addressField.text.toString().trim(),
             facultyId = academicFacultyId,
-            major = academicMajor,
+            major = majorField.text.toString().trim().ifBlank { academicMajor },
             classId = classId,
             teacherUids = listOf(assignedTeacherUid).filter(String::isNotBlank)
         )
@@ -163,7 +158,7 @@ class ManualStudentFragment : Fragment() {
                         parentFragmentManager.popBackStack()
                     } else {
                         toast("Đã thêm sinh viên $name")
-                        if (continueAfter) navigateAfterSave(classId)
+                        if (continueAfter) parentFragmentManager.popBackStack()
                         else clearForm(view)
                     }
                 }.onFailure { toast(it.message ?: "Không thể lưu sinh viên") }
@@ -180,6 +175,7 @@ class ManualStudentFragment : Fragment() {
         view.findViewById<EditText>(R.id.edtStudentEmail).text.clear()
         view.findViewById<EditText>(R.id.edtStudentPhone).text.clear()
         view.findViewById<EditText>(R.id.edtStudentAddress).text.clear()
+        view.findViewById<EditText>(R.id.edtStudentMajor).text.clear()
         view.findViewById<Spinner>(R.id.spinnerStudentGender).setSelection(0)
         view.findViewById<EditText>(R.id.edtStudentCode).requestFocus()
     }
@@ -198,19 +194,6 @@ class ManualStudentFragment : Fragment() {
             selected.get(Calendar.DAY_OF_MONTH)
         )
         dialog.show()
-    }
-
-    private fun navigateAfterSave(classId: String) {
-        FirebaseRepository.hasAssignmentForClass(classId) { result ->
-            if (!isAdded) return@hasAssignmentForClass
-            result.onSuccess { hasAssignment ->
-                val destination = if (hasAssignment) AddStudentsFragment() else AssignTeacherFragment()
-                (requireActivity() as MainActivity).showFragment(destination)
-            }.onFailure {
-                toast(it.message ?: "Không kiểm tra được phân công của lớp")
-                (requireActivity() as MainActivity).showFragment(AddStudentsFragment())
-            }
-        }
     }
 
     private fun toast(message: String) =
