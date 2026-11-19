@@ -74,7 +74,7 @@ class StudentDirectoryFragment : Fragment() {
             if (displayedStudents.isEmpty()) toast("Không có sinh viên phù hợp để xuất")
             else createExportFile.launch("danh-sach-sinh-vien.xlsx")
         }
-        val scoreLabels = listOf("Tất cả mức điểm", "Chưa có điểm", "Yếu (<5)", "Trung bình (5–6.49)", "Khá (6.5–7.99)", "Giỏi (≥8)")
+        val scoreLabels = listOf("Mọi mức điểm", "Chưa có điểm", "Yếu (<5)", "Trung bình (5–6.49)", "Khá (6.5–7.99)", "Giỏi (≥8)")
         val scoreModes = listOf("ALL", "NONE", "WEAK", "AVERAGE", "GOOD", "EXCELLENT")
         view.findViewById<Spinner>(R.id.spinnerStudentScoreFilter).apply {
             adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_item, scoreLabels).apply {

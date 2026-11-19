@@ -31,7 +31,7 @@ class AdminDashboardFragment : Fragment() {
             StatItem("0", "Môn học")
         ))
         view.findViewById<RecyclerView>(R.id.rvStats).apply {
-            layoutManager = GridLayoutManager(requireContext(), 2)
+            layoutManager = GridLayoutManager(requireContext(), 4)
             adapter = statAdapter
         }
         FirebaseRepository.loadDashboardCounts { result ->
@@ -65,8 +65,11 @@ class AdminDashboardFragment : Fragment() {
                 } else {
                     "${users.size} tài khoản đang chờ duyệt"
                 }
+                pendingAccountSummary.setTextColor(
+                    requireContext().getColor(if (users.isEmpty()) R.color.text_secondary else R.color.orange_600)
+                )
             },
-            onError = { pendingAccountSummary.text = "Chạm để xem danh sách tài khoản" }
+            onError = { pendingAccountSummary.text = "Chạm để xem danh sách người dùng" }
         )
 
         view.findViewById<TextView>(R.id.tvSemesterLabel).text =

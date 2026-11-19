@@ -5,7 +5,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="22dp">
+        android:padding="20dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -20,7 +20,7 @@
                 android:gravity="center_vertical"
                 android:text="‹"
                 android:textColor="@color/text_primary"
-                android:textSize="28sp" />
+                android:textSize="34sp" />
 
             <TextView
                 android:layout_width="0dp"
