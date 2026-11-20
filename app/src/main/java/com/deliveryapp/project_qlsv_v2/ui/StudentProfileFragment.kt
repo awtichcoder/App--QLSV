@@ -62,7 +62,7 @@ class StudentProfileFragment : Fragment() {
                 view.findViewById<TextView>(R.id.tvStudentAvatar).text = initials(student.fullName)
                 view.findViewById<TextView>(R.id.tvStudentProfileName).text = student.fullName
                 view.findViewById<TextView>(R.id.tvStudentCodeClass).text =
-                    "${student.studentCode} • ${student.enrolledClassIds().joinToString(", ")}"
+                    "${student.studentCode} • ${student.enrolledClassIds().joinToString(", ").ifBlank { "Chưa có lớp" }}"
                 view.findViewById<TextView>(R.id.tvStudentPersonalInfo).text =
                     "Ngày sinh: ${student.dateOfBirth.ifBlank { "Chưa cập nhật" }}\n\n" +
                     "Giới tính: ${student.gender.ifBlank { "Chưa cập nhật" }}\n\n" +
@@ -77,7 +77,7 @@ class StudentProfileFragment : Fragment() {
                     view.findViewById<TextView>(R.id.tvStudentAcademicInfo).text =
                         "Khoa: $facultyName\n\n" +
                         "Ngành: ${student.major.ifBlank { "Chưa cập nhật" }}\n\n" +
-                        "Lớp học phần: ${student.enrolledClassIds().joinToString(", ")}\n\n" +
+                        "Lớp học phần: ${student.enrolledClassIds().joinToString(", ").ifBlank { "Chưa có lớp" }}\n\n" +
                         "Trạng thái: ${if (student.status == "ACTIVE") "Đang học" else student.status}\n\n" +
                         "Số môn đã có điểm: ${results.size}\n\n" +
                         "GPA/CPA (thang 4): ${gpa?.let(::formatScore) ?: "Chưa có"}"
@@ -162,8 +162,8 @@ class StudentProfileFragment : Fragment() {
 
     private fun confirmDeleteStudent(studentId: String) {
         AlertDialog.Builder(requireContext())
-            .setTitle("Xóa sinh viên?")
-            .setMessage("Chỉ có thể xóa sinh viên chưa có điểm. Thao tác này không thể hoàn tác.")
+            .setTitle("Xóa sinh viên khỏi hệ thống?")
+            .setMessage("Sinh viên bị xóa khỏi TẤT CẢ các lớp và mất tài khoản đăng nhập. Chỉ xóa được khi chưa có điểm; thao tác không thể hoàn tác.\n\nMuốn chỉ gỡ khỏi một lớp, hãy dùng mục \"Xóa khỏi lớp này\" trong danh sách sinh viên của lớp.")
             .setNegativeButton("Hủy", null)
             .setPositiveButton("Xóa") { _, _ ->
                 FirebaseRepository.deleteStudent(studentId) { result ->

@@ -62,10 +62,11 @@ class AddStudentsFragment : Fragment() {
             }
         }
 
-        studentAdapter = InfoAdapter(emptyList()) { item ->
-            AppSession.selectedStudentId = item.id
-            activity.showFragment(StudentProfileFragment())
-        }
+        studentAdapter = InfoAdapter(
+            initialItems = emptyList(),
+            onAction = { item -> showStudentActions(classId.orEmpty(), item) },
+            onClick = { item -> openProfile(item.id) }
+        )
         view.findViewById<RecyclerView>(R.id.rvStudents).apply {
             layoutManager = LinearLayoutManager(requireContext())
             adapter = studentAdapter
@@ -91,7 +92,8 @@ class AddStudentsFragment : Fragment() {
                         student.fullName,
                         "${student.studentCode} • ${student.major.ifBlank { "Chưa có ngành" }}",
                         "",
-                        student.studentId
+                        student.studentId,
+                        actionsEnabled = true
                     )
                 }
                 studentAdapter.submitList(allStudentItems)
@@ -107,6 +109,37 @@ class AddStudentsFragment : Fragment() {
             onChange = { systemStudents = it },
             onError = { }
         )
+    }
+
+    private fun openProfile(studentId: String) {
+        AppSession.selectedStudentId = studentId
+        (requireActivity() as MainActivity).showFragment(StudentProfileFragment())
+    }
+
+    private fun showStudentActions(classId: String, item: InfoItem) {
+        AlertDialog.Builder(requireContext())
+            .setTitle(item.title)
+            .setItems(arrayOf("Xem hồ sơ", "Xóa khỏi lớp này")) { _, which ->
+                if (which == 0) openProfile(item.id) else confirmRemoveFromClass(classId, item)
+            }.show()
+    }
+
+    /** Chỉ gỡ sinh viên khỏi lớp hiện tại; hồ sơ và các lớp khác của sinh viên không bị ảnh hưởng. */
+    private fun confirmRemoveFromClass(classId: String, item: InfoItem) {
+        AlertDialog.Builder(requireContext())
+            .setTitle("Xóa ${item.title} khỏi lớp?")
+            .setMessage(
+                "Sinh viên chỉ bị gỡ khỏi lớp $classId (kèm điểm của lớp này). " +
+                    "Hồ sơ, tài khoản và các lớp khác của sinh viên vẫn được giữ nguyên."
+            )
+            .setNegativeButton("Hủy", null)
+            .setPositiveButton("Xóa khỏi lớp") { _, _ ->
+                FirebaseRepository.removeStudentFromClass(item.id, classId) { result ->
+                    if (!isAdded) return@removeStudentFromClass
+                    result.onSuccess { toast("Đã xóa ${item.title} khỏi lớp") }
+                        .onFailure { toast(it.message ?: "Không thể xóa khỏi lớp") }
+                }
+            }.show()
     }
 
     private fun showAddExistingDialog(classId: String) {

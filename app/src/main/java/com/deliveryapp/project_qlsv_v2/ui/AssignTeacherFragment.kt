@@ -73,7 +73,7 @@ class AssignTeacherFragment : Fragment() {
                 teachers = approvedTeachers
                 teacherSpinner.adapter = ArrayAdapter(
                     requireContext(),
-                    android.R.layout.simple_spinner_dropdown_item,
+                    R.layout.item_spinner_dropdown,
                     approvedTeachers.map { "${it.fullName} • ${it.teacherCode}" }
                 )
                 if (approvedTeachers.isEmpty()) classSummary.append("\n\nChưa có giảng viên nào được duyệt.")

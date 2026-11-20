@@ -54,8 +54,8 @@ class StatisticsFragment : Fragment() {
         view: View
     ) {
         spinner.adapter = ArrayAdapter(
-            requireContext(), android.R.layout.simple_spinner_item, options.map { it.label }
-        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            requireContext(), R.layout.item_spinner, options.map { it.label }
+        ).apply { setDropDownViewResource(R.layout.item_spinner_dropdown) }
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, selected: View?, position: Int, id: Long) {
                 selectedOption = options.getOrElse(position) { StatisticsFilterOption() }

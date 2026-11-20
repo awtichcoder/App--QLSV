@@ -16,6 +16,7 @@ import com.deliveryapp.project_qlsv_v2.R
 import com.deliveryapp.project_qlsv_v2.data.AppSession
 import com.deliveryapp.project_qlsv_v2.data.FirebaseRepository
 import com.deliveryapp.project_qlsv_v2.data.StudentDataValidator
+import com.deliveryapp.project_qlsv_v2.data.model.Faculty
 import com.deliveryapp.project_qlsv_v2.data.model.Student
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -28,6 +29,11 @@ class ManualStudentFragment : Fragment() {
     private var academicFacultyId: String = ""
     private var academicMajor: String = ""
     private var assignedTeacherUid: String = ""
+    private var faculties = emptyList<Faculty>()
+
+    /** Thêm sinh viên vào Khoa (chưa thuộc lớp học phần nào); lớp được gán sau bằng "Thêm SV đã có". */
+    private val standalone: Boolean
+        get() = arguments?.getBoolean(ARG_STANDALONE) == true
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View =
         inflater.inflate(R.layout.screen_manual_student, container, false)
@@ -51,9 +57,9 @@ class ManualStudentFragment : Fragment() {
         val genders = resources.getStringArray(R.array.student_genders).toList()
         genderSpinner.adapter = ArrayAdapter(
             requireContext(),
-            android.R.layout.simple_spinner_item,
+            R.layout.item_spinner,
             genders
-        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        ).apply { setDropDownViewResource(R.layout.item_spinner_dropdown) }
         birthDateField.setOnClickListener { showDatePicker(birthDateField) }
 
         val saveAnotherButton = view.findViewById<Button>(R.id.btnSaveAnother)
@@ -89,6 +95,23 @@ class ManualStudentFragment : Fragment() {
                     parentFragmentManager.popBackStack()
                 }
             }
+        } else if (standalone) {
+            title.text = "Thêm sinh viên mới"
+            view.findViewById<EditText>(R.id.edtStudentMajor).hint = "Để trống sẽ lấy theo tên khoa"
+            continueButton.text = "Lưu sinh viên"
+            view.findViewById<View>(R.id.tvStudentFacultyLabel).visibility = View.VISIBLE
+            val facultySpinner = view.findViewById<Spinner>(R.id.spinnerStudentFaculty)
+            facultySpinner.visibility = View.VISIBLE
+            FirebaseRepository.loadFaculties { result ->
+                if (!isAdded) return@loadFaculties
+                result.onSuccess { values ->
+                    faculties = values
+                    facultySpinner.adapter = ArrayAdapter(
+                        requireContext(), R.layout.item_spinner,
+                        values.map { it.facultyName }.ifEmpty { listOf("Chưa có khoa — hãy tạo khoa trước") }
+                    ).apply { setDropDownViewResource(R.layout.item_spinner_dropdown) }
+                }.onFailure { toast(it.message ?: "Không tải được danh sách khoa") }
+            }
         } else {
             AppSession.selectedClassId?.let { classId ->
                 FirebaseRepository.loadClass(classId) { result ->
@@ -114,14 +137,27 @@ class ManualStudentFragment : Fragment() {
         val addressField = view.findViewById<EditText>(R.id.edtStudentAddress)
         val majorField = view.findViewById<EditText>(R.id.edtStudentMajor)
         val isEditing = editingStudentId.isNotBlank()
-        val classId = if (isEditing) editingClassId else AppSession.selectedClassId.orEmpty()
+        val classId = when {
+            isEditing -> editingClassId
+            standalone -> ""
+            else -> AppSession.selectedClassId.orEmpty()
+        }
         val code = codeField.text.toString().trim()
         val name = nameField.text.toString().trim()
         val birthDate = birthDateField.text.toString().trim()
         val gender = genderSpinner.selectedItem?.toString().orEmpty()
-        if (classId.isBlank()) {
+        if (classId.isBlank() && !isEditing && !standalone) {
             toast("Hãy tạo hoặc chọn lớp trước")
             return
+        }
+        if (standalone) {
+            val faculty = faculties.getOrNull(view.findViewById<Spinner>(R.id.spinnerStudentFaculty).selectedItemPosition)
+            if (faculty == null) {
+                toast("Hãy chọn khoa cho sinh viên")
+                return
+            }
+            academicFacultyId = faculty.facultyId
+            academicMajor = faculty.facultyName
         }
         if (code.isBlank() || name.isBlank() || birthDate.isBlank() || gender.isBlank()) {
             toast("Vui lòng nhập mã, họ tên, ngày sinh và giới tính")
@@ -201,6 +237,11 @@ class ManualStudentFragment : Fragment() {
 
     companion object {
         private const val ARG_STUDENT_ID = "studentId"
+        private const val ARG_STANDALONE = "standalone"
+
+        fun newStandalone() = ManualStudentFragment().apply {
+            arguments = Bundle().apply { putBoolean(ARG_STANDALONE, true) }
+        }
 
         fun newInstance(studentId: String) = ManualStudentFragment().apply {
             arguments = Bundle().apply { putString(ARG_STUDENT_ID, studentId) }

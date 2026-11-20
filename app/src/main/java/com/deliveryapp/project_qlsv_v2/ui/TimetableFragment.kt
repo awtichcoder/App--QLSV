@@ -35,8 +35,8 @@ class TimetableFragment : Fragment() {
         fun bindWeeks(maxWeek: Int) {
             val selected = weekSpinner.selectedItemPosition.coerceAtLeast(0)
             weekSpinner.adapter = ArrayAdapter(
-                requireContext(), android.R.layout.simple_spinner_item, (1..maxWeek).map { "Tuần $it" }
-            ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+                requireContext(), R.layout.item_spinner, (1..maxWeek).map { "Tuần $it" }
+            ).apply { setDropDownViewResource(R.layout.item_spinner_dropdown) }
             weekSpinner.setSelection(selected.coerceAtMost(maxWeek - 1))
         }
         bindWeeks(ScheduleOptions.DEFAULT_MAX_WEEK)
@@ -86,8 +86,8 @@ class TimetableFragment : Fragment() {
                 val semesters = listOf("Tất cả học kỳ") + classes.map { it.semester }
                     .filter(String::isNotBlank).distinct().sorted()
                 semesterSpinner.adapter = ArrayAdapter(
-                    requireContext(), android.R.layout.simple_spinner_item, semesters
-                ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+                    requireContext(), R.layout.item_spinner, semesters
+                ).apply { setDropDownViewResource(R.layout.item_spinner_dropdown) }
                 semesterSpinner.setSelection(semesters.indexOf(currentSelection).takeIf { it >= 0 } ?: 0)
                 semesterSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                     override fun onItemSelected(parent: AdapterView<*>?, selected: View?, position: Int, id: Long) {

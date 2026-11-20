@@ -6,7 +6,8 @@ import java.time.LocalDate
 object ScheduleOptions {
     val DAYS = listOf("Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật")
     val PERIODS = listOf("Tiết 1–3", "Tiết 4–6", "Tiết 7–9", "Tiết 10–12")
-    val TERMS = listOf("Học kỳ 1", "Học kỳ 2", "Học kỳ hè")
+    val TERMS = listOf("Học kỳ 1", "Học kỳ 2", "Học kỳ 3")
+    private const val LEGACY_SUMMER_TERM = "Học kỳ hè"
     const val TERM_SEPARATOR = " • "
     const val DEFAULT_MAX_WEEK = 20
     const val MAX_WEEK = 53
@@ -20,8 +21,14 @@ object ScheduleOptions {
     fun composeSemester(term: String, academicYear: String): String =
         "$term$TERM_SEPARATOR$academicYear"
 
-    fun termOf(semester: String): String =
-        semester.substringBefore(TERM_SEPARATOR.trim(), "").trim().takeIf { it in TERMS } ?: TERMS.first()
+    fun termOf(semester: String): String {
+        val term = semester.substringBefore(TERM_SEPARATOR.trim(), "").trim()
+        return when {
+            term in TERMS -> term
+            term.equals(LEGACY_SUMMER_TERM, ignoreCase = true) -> TERMS[2]
+            else -> TERMS.first()
+        }
+    }
 
     fun academicYearOf(semester: String): String =
         if (semester.contains("•")) semester.substringAfter("•").trim() else semester.trim()

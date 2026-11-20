@@ -727,27 +727,20 @@ object FirebaseRepository {
                 assignmentDocuments.forEach { document ->
                     operations += { batch -> batch.delete(document.reference) }
                 }
+                // Xóa lớp chỉ gỡ sinh viên khỏi lớp này; hồ sơ và tài khoản sinh viên được giữ lại.
                 studentDocuments.forEach { (document, student) ->
                     val remainingClassIds = student.enrolledClassIds().filterNot { it == classId }
-                    if (remainingClassIds.isEmpty()) {
-                        operations += { batch -> batch.delete(document.reference) }
-                        if (student.accountUid.isNotBlank()) {
-                            operations += { batch -> batch.delete(db.collection(USERS).document(student.accountUid)) }
-                            operations += { batch -> batch.delete(db.collection(PROVISIONED_ACCOUNTS).document(student.accountUid)) }
-                        }
-                    } else {
-                        val primaryClassId = student.classId
-                            .takeIf { it.isNotBlank() && it != classId }
-                            ?: remainingClassIds.first()
-                        operations += { batch ->
-                            batch.update(
-                                document.reference,
-                                mapOf(
-                                    "classId" to primaryClassId,
-                                    "classIds" to remainingClassIds
-                                )
+                    val primaryClassId = student.classId
+                        .takeIf { it.isNotBlank() && it != classId }
+                        ?: remainingClassIds.firstOrNull().orEmpty()
+                    operations += { batch ->
+                        batch.update(
+                            document.reference,
+                            mapOf(
+                                "classId" to primaryClassId,
+                                "classIds" to remainingClassIds
                             )
-                        }
+                        )
                     }
                 }
                 operations += { batch -> batch.delete(db.collection(CLASSES).document(classId)) }
@@ -882,6 +875,10 @@ object FirebaseRepository {
                     callback(Result.failure(IllegalStateException("Không đọc được sinh viên $id")))
                     return@addOnSuccessListener
                 }
+                if (student.classId.isBlank()) {
+                    callback(Result.failure(IllegalArgumentException("Mã sinh viên $id đã tồn tại trong hệ thống")))
+                    return@addOnSuccessListener
+                }
                 if (existingStudent.isEnrolledIn(student.classId)) {
                     callback(Result.failure(IllegalArgumentException("Sinh viên $id đã có trong lớp ${student.classId}")))
                     return@addOnSuccessListener
@@ -898,7 +895,8 @@ object FirebaseRepository {
             } else {
                 student.studentId = id
                 student.studentCode = id
-                student.classIds = listOf(student.classId)
+                // Sinh viên có thể được tạo trước (chỉ thuộc Khoa) rồi mới thêm vào lớp học phần.
+                student.classIds = listOf(student.classId).filter(String::isNotBlank)
                 student.createdAt = System.currentTimeMillis()
                 provisionStudentAccount(student) { provisionResult ->
                     provisionResult.onSuccess { provisionedStudent ->
@@ -998,8 +996,8 @@ object FirebaseRepository {
 
     fun updateStudent(student: Student, callback: (Result<Unit>) -> Unit) {
         val id = student.studentId.ifBlank { student.studentCode }.trim().uppercase()
-        if (id.isBlank() || student.fullName.isBlank() || student.classId.isBlank()) {
-            callback(Result.failure(IllegalArgumentException("Sinh viên phải có mã, họ tên và lớp")))
+        if (id.isBlank() || student.fullName.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Sinh viên phải có mã và họ tên")))
             return
         }
         StudentDataValidator.validateBirthDate(student.dateOfBirth)?.let { message ->
@@ -1027,13 +1025,58 @@ object FirebaseRepository {
                         "address" to student.address.trim(),
                         "facultyId" to student.facultyId,
                         "major" to student.major,
-                        "classId" to student.classId,
                         "status" to student.status
                     )
                 ).addOnSuccessListener { callback(Result.success(Unit)) }
                     .addOnFailureListener { callback(Result.failure(it)) }
             }
             .addOnFailureListener { callback(Result.failure(it)) }
+    }
+
+    /**
+     * Gỡ sinh viên khỏi MỘT lớp học phần. Hồ sơ sinh viên, tài khoản và các lớp khác được giữ nguyên;
+     * chỉ xóa điểm của sinh viên trong lớp bị gỡ.
+     */
+    fun removeStudentFromClass(
+        studentId: String,
+        classId: String,
+        callback: (Result<Unit>) -> Unit
+    ) {
+        if (studentId.isBlank() || classId.isBlank()) {
+            callback(Result.failure(IllegalArgumentException("Thiếu sinh viên hoặc lớp")))
+            return
+        }
+        val studentRef = db.collection(STUDENTS).document(studentId)
+        val studentTask = studentRef.get()
+        val assignmentsTask = db.collection(ASSIGNMENTS).whereEqualTo("classId", classId).get()
+        Tasks.whenAllComplete(studentTask, assignmentsTask).addOnSuccessListener { completed ->
+            val failed = completed.firstOrNull { !it.isSuccessful }
+            if (failed != null) {
+                callback(Result.failure(failed.exception ?: IllegalStateException("Không tải được dữ liệu")))
+                return@addOnSuccessListener
+            }
+            val student = studentTask.result.toObject(Student::class.java)
+            if (student == null) {
+                callback(Result.failure(IllegalStateException("Không tìm thấy sinh viên")))
+                return@addOnSuccessListener
+            }
+            if (!student.isEnrolledIn(classId)) {
+                callback(Result.failure(IllegalStateException("Sinh viên không thuộc lớp này")))
+                return@addOnSuccessListener
+            }
+            val remaining = student.enrolledClassIds().filterNot { it == classId }
+            val primaryClassId = student.classId
+                .takeIf { it.isNotBlank() && it != classId }
+                ?: remaining.firstOrNull().orEmpty()
+            val batch = db.batch()
+            batch.update(studentRef, mapOf("classId" to primaryClassId, "classIds" to remaining))
+            assignmentsTask.result.documents.forEach { assignment ->
+                batch.delete(db.collection(GRADES).document("${assignment.id}_$studentId"))
+            }
+            batch.commit().addOnSuccessListener {
+                refreshStudentTeacherAccess(callback)
+            }.addOnFailureListener { callback(Result.failure(it)) }
+        }.addOnFailureListener { callback(Result.failure(it)) }
     }
 
     fun deleteStudent(studentId: String, callback: (Result<Unit>) -> Unit) {

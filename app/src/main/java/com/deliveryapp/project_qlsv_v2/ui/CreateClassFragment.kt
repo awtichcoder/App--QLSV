@@ -51,8 +51,8 @@ class CreateClassFragment : Fragment() {
         val classToken = UUID.randomUUID().toString().take(4).uppercase(Locale.ROOT)
 
         fun bindSpinner(spinner: Spinner, options: List<String>) {
-            spinner.adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_item, options)
-                .apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            spinner.adapter = ArrayAdapter(requireContext(), R.layout.item_spinner, options)
+                .apply { setDropDownViewResource(R.layout.item_spinner_dropdown) }
         }
         bindSpinner(termSpinner, ScheduleOptions.TERMS)
         bindSpinner(daySpinner, ScheduleOptions.DAYS)
