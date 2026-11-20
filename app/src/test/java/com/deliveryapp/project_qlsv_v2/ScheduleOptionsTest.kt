@@ -36,4 +36,11 @@ class ScheduleOptionsTest {
         assertEquals("Học kỳ 1", ScheduleOptions.currentTerm(LocalDate.of(2026, 10, 1)))
         assertEquals("Học kỳ 2", ScheduleOptions.currentTerm(LocalDate.of(2026, 3, 1)))
     }
+
+    @Test
+    fun terms_includeHocKy3_andLegacySummerMapsToIt() {
+        assertEquals(listOf("Học kỳ 1", "Học kỳ 2", "Học kỳ 3"), ScheduleOptions.TERMS)
+        assertEquals("Học kỳ 3", ScheduleOptions.termOf("Học kỳ 3 • 2026–2027"))
+        assertEquals("Học kỳ 3", ScheduleOptions.termOf("Học kỳ hè • 2026–2027"))
+    }
 }

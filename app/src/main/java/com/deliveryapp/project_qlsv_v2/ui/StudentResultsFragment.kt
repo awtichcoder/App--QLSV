@@ -38,7 +38,7 @@ class StudentResultsFragment : Fragment() {
                 view.findViewById<TextView>(R.id.tvResultAvatar).text = initials(student.fullName)
                 view.findViewById<TextView>(R.id.tvResultStudentName).text = student.fullName
                 view.findViewById<TextView>(R.id.tvResultStudentCode).text =
-                    "${student.studentCode} • ${student.enrolledClassIds().joinToString(", ")}"
+                    "${student.studentCode} • ${student.enrolledClassIds().joinToString(", ").ifBlank { "Chưa có lớp" }}"
                 FirebaseRepository.loadStudentResults(student.studentId) { gradeResult ->
                     if (!isAdded) return@loadStudentResults
                     gradeResult.onSuccess { results ->
@@ -62,9 +62,9 @@ class StudentResultsFragment : Fragment() {
         val semesters = results.map { it.semester.ifBlank { "Chưa xác định" } }.distinct().sorted()
         val spinner = view.findViewById<Spinner>(R.id.spinnerResultSemester)
         spinner.adapter = ArrayAdapter(
-            requireContext(), android.R.layout.simple_spinner_item,
+            requireContext(), R.layout.item_spinner,
             semesters.ifEmpty { listOf("Chưa có kết quả") }
-        ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+        ).apply { setDropDownViewResource(R.layout.item_spinner_dropdown) }
         val cpa = AcademicCalculator.creditWeightedGpa(results.map { it.averageScore to it.credits })
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, selected: View?, position: Int, id: Long) {

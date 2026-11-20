@@ -191,8 +191,8 @@ class AccountsFragment : Fragment() {
                     .map { Triple("Đợt • $it", "BATCH", it) }
                 view.findViewById<Spinner>(R.id.spinnerProvisionFilter).apply {
                     adapter = android.widget.ArrayAdapter(
-                        requireContext(), android.R.layout.simple_spinner_item, filterOptions.map { it.first }
-                    ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+                        requireContext(), R.layout.item_spinner, filterOptions.map { it.first }
+                    ).apply { setDropDownViewResource(R.layout.item_spinner_dropdown) }
                     onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
                         override fun onItemSelected(parent: android.widget.AdapterView<*>?, selected: View?, position: Int, id: Long) {
                             val option = filterOptions.getOrElse(position) { filterOptions.first() }
@@ -313,9 +313,9 @@ class AccountsFragment : Fragment() {
         }
         val facultySpinner = Spinner(requireContext()).apply {
             adapter = android.widget.ArrayAdapter(
-                requireContext(), android.R.layout.simple_spinner_item,
+                requireContext(), R.layout.item_spinner,
                 faculties.map { "${it.facultyName} • ${it.facultyCode}" }
-            ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            ).apply { setDropDownViewResource(R.layout.item_spinner_dropdown) }
             setSelection(faculties.indexOfFirst { it.facultyId == user.facultyId }.coerceAtLeast(0))
             container.addView(this)
         }
@@ -361,9 +361,9 @@ class AccountsFragment : Fragment() {
         val phone = field("Số điện thoại")
         val facultySpinner = Spinner(requireContext()).apply {
             adapter = android.widget.ArrayAdapter(
-                requireContext(), android.R.layout.simple_spinner_item,
+                requireContext(), R.layout.item_spinner,
                 faculties.map { "${it.facultyName} • ${it.facultyCode}" }
-            ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+            ).apply { setDropDownViewResource(R.layout.item_spinner_dropdown) }
             container.addView(this)
         }
         val password = field("Mật khẩu khởi tạo", true)

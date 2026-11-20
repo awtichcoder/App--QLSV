@@ -128,10 +128,10 @@ class GradebookFragment : Fragment() {
                 }
                 assignmentSpinner.adapter = ArrayAdapter(
                     requireContext(),
-                    android.R.layout.simple_spinner_item,
+                    R.layout.item_spinner,
                     labels
                 ).apply {
-                    setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+                    setDropDownViewResource(R.layout.item_spinner_dropdown)
                 }
                 val selectedIndex = assignments.indexOfFirst {
                     it.assignmentId == AppSession.selectedAssignmentId

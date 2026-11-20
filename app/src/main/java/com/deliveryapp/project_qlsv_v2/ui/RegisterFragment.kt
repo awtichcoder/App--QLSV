@@ -33,9 +33,9 @@ class RegisterFragment : Fragment() {
             onChange = { values ->
                 faculties = values
                 facultySpinner.adapter = ArrayAdapter(
-                    requireContext(), android.R.layout.simple_spinner_item,
+                    requireContext(), R.layout.item_spinner,
                     values.map { it.facultyName }.ifEmpty { listOf("Chưa có khoa — liên hệ Admin") }
-                ).apply { setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item) }
+                ).apply { setDropDownViewResource(R.layout.item_spinner_dropdown) }
             },
             onError = { toast(it.message ?: "Không tải được danh sách khoa") }
         )
