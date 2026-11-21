@@ -186,8 +186,10 @@ class CreateClassFragment : Fragment() {
                                         } else {
                                             toast("Đã tạo lớp $code")
                                             // Bỏ form tạo lớp khỏi back stack để nút quay lại về danh sách lớp.
+                                            // Lấy activity TRƯỚC khi pop: sau khi pop, fragment này không còn gắn với activity.
+                                            val host = requireActivity() as MainActivity
                                             parentFragmentManager.popBackStackImmediate()
-                                            (requireActivity() as MainActivity).showFragment(AddStudentsFragment())
+                                            host.showFragment(AddStudentsFragment())
                                         }
                                     }.onFailure { toast(it.message ?: "Không thể lưu lớp") }
                                 }
